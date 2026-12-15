@@ -21,9 +21,9 @@ func buildFixture(t testing.TB, files map[string]string) *Index {
 }
 
 var mixed = map[string]string{
-	"web/user.ts":          "export function getUserById(id) {}\nexport class UserService {\n  findAll() {}\n}\n",
-	"api/users.py":         "def get_user_by_id(uid):\n    pass\n\nclass UserRepository:\n    def find_all(self):\n        pass\n",
-	"svc/user.go":          "package svc\n\nfunc GetUserByID(id int) {}\n\ntype UserStore struct{}\n\nfunc (s *UserStore) FindAll() {}\n",
+	"web/user.ts":           "export function getUserById(id) {}\nexport class UserService {\n  findAll() {}\n}\n",
+	"api/users.py":          "def get_user_by_id(uid):\n    pass\n\nclass UserRepository:\n    def find_all(self):\n        pass\n",
+	"svc/user.go":           "package svc\n\nfunc GetUserByID(id int) {}\n\ntype UserStore struct{}\n\nfunc (s *UserStore) FindAll() {}\n",
 	"node_modules/x/lib.ts": "export function getUserByIdLib() {}\n",
 }
 
