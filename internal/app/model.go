@@ -254,6 +254,12 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	if keymap.IsShift(k) || isModifierOnly(k.Code) {
 		return
 	}
+	if len(m.lsp.hover) > 0 {
+		m.lsp.hover = nil
+		if keymap.FromTea(k) == "esc" {
+			return
+		}
+	}
 	if m.picker != nil {
 		m.pickerKey(msg)
 		return
@@ -466,6 +472,9 @@ func (m *Model) render() ([]string, int, int) {
 		}
 	}
 	lines = append(lines, m.renderStatus())
+	if m.prompt == nil && m.picker == nil {
+		m.renderHover(lines, cx, cy)
+	}
 	if m.picker != nil {
 		cx, cy = m.renderPicker(lines, edTop, eh)
 	}

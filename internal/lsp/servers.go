@@ -1,0 +1,268 @@
+package lsp
+
+import (
+	"bufio"
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/arif-rachim/ged/internal/config"
+	"github.com/arif-rachim/ged/internal/walk"
+)
+
+// Spec describes one language server.
+type Spec struct {
+	Name        string
+	Commands    [][]string // tried in order; first found on PATH wins
+	RootMarkers []string   // in priority order; each is searched up the tree before the next
+	// FileDirFallback: with no marker found use the file's folder instead of
+	// the project root.
+	FileDirFallback bool
+	Secondary       bool // never primary (Tailwind)
+	Install         string
+	Settings        map[string]any
+	InitOptions     any
+	VersionArgs     []string
+}
+
+// DefaultSpecs are the built-in servers, keyed by the language's Server
+// field (see internal/lang) plus "tailwind".
+var DefaultSpecs = map[string]*Spec{
+	"typescript": {
+		Name: "typescript",
+		Commands: [][]string{
+			{"tsgo", "--lsp", "--stdio"},
+			{"typescript-language-server", "--stdio"},
+			{"vtsls", "--stdio"},
+		},
+		RootMarkers: []string{"tsconfig.json", "jsconfig.json", "package.json"},
+		Install:     "npm i -g @typescript/native-preview  (or: npm i -g typescript typescript-language-server)",
+		VersionArgs: []string{"--version"},
+	},
+	"python": {
+		Name: "python",
+		Commands: [][]string{
+			{"basedpyright-langserver", "--stdio"},
+			{"ty", "server"},
+			{"pyright-langserver", "--stdio"},
+		},
+		RootMarkers: []string{"pyproject.toml", "setup.py", "setup.cfg", ".git"},
+		Install:     "pip install basedpyright  (or: uv tool install ty, npm i -g pyright)",
+	},
+	"json": {
+		Name:            "json",
+		Commands:        [][]string{{"vscode-json-language-server", "--stdio"}},
+		RootMarkers:     []string{".git"},
+		FileDirFallback: true,
+		Install:         "npm i -g vscode-langservers-extracted",
+		InitOptions:     map[string]any{"provideFormatter": false},
+		Settings:        map[string]any{"json": map[string]any{"validate": map[string]any{"enable": true}}},
+	},
+	"yaml": {
+		Name:        "yaml",
+		Commands:    [][]string{{"yaml-language-server", "--stdio"}},
+		RootMarkers: []string{".git"},
+		Install:     "npm i -g yaml-language-server",
+		Settings: map[string]any{"yaml": map[string]any{
+			"schemaStore": map[string]any{"enable": true, "url": "https://www.schemastore.org/api/json/catalog.json"},
+			"validate":    true, "hover": true, "completion": true,
+		}},
+	},
+	"go": {
+		Name:        "go",
+		Commands:    [][]string{{"gopls"}},
+		RootMarkers: []string{"go.work", "go.mod"},
+		Install:     "go install golang.org/x/tools/gopls@latest",
+		VersionArgs: []string{"version"},
+	},
+	"bash": {
+		Name:        "bash",
+		Commands:    [][]string{{"bash-language-server", "start"}},
+		RootMarkers: []string{".git"},
+		Install:     "npm i -g bash-language-server  (diagnostics also need shellcheck)",
+	},
+	"markdown": {
+		Name:        "markdown",
+		Commands:    [][]string{{"marksman", "server"}},
+		RootMarkers: []string{".marksman.toml", ".git"},
+		Install:     "download marksman from https://github.com/artempyanykh/marksman/releases",
+		VersionArgs: []string{"--version"},
+	},
+	"tailwind": {
+		Name:      "tailwind",
+		Commands:  [][]string{{"tailwindcss-language-server", "--stdio"}},
+		Secondary: true,
+		Install:   "npm i -g @tailwindcss/language-server",
+		Settings: map[string]any{"tailwindCSS": map[string]any{
+			"validate": true, "hovers": true, "suggestions": true, "codeActions": true,
+			"emmetCompletions": false, "classAttributes": []string{"class", "className", "ngClass", "class:list"},
+			"lint": map[string]any{"cssConflict": "warning", "invalidApply": "error", "invalidScreen": "error",
+				"invalidVariant": "error", "invalidConfigPath": "error", "invalidTailwindDirective": "error",
+				"recommendedVariantOrder": "warning"},
+			"experimental": map[string]any{}, "includeLanguages": map[string]any{},
+		}},
+		VersionArgs: []string{"--version"},
+	},
+}
+
+// TailwindLangs are the language IDs Tailwind serves.
+var TailwindLangs = map[string]bool{"html": true, "javascriptreact": true, "typescriptreact": true, "javascript": true, "typescript": true, "css": true, "scss": true}
+
+// Specs merges config overrides into the defaults.
+func Specs(cfg *config.Config) map[string]*Spec {
+	out := map[string]*Spec{}
+	for k, s := range DefaultSpecs {
+		cp := *s
+		out[k] = &cp
+	}
+	if cfg == nil {
+		return out
+	}
+	for k, o := range cfg.Servers {
+		s, ok := out[k]
+		if !ok {
+			s = &Spec{Name: k, RootMarkers: []string{".git"}}
+			out[k] = s
+		}
+		if o.Disabled {
+			delete(out, k)
+			continue
+		}
+		if len(o.Commands) > 0 {
+			s.Commands = o.Commands
+		}
+		if len(o.RootMarkers) > 0 {
+			s.RootMarkers = o.RootMarkers
+		}
+		if o.Settings != nil {
+			s.Settings = o.Settings
+		}
+	}
+	return out
+}
+
+// Resolve returns the first command whose binary exists.
+func (s *Spec) Resolve() ([]string, bool) {
+	for _, c := range s.Commands {
+		if len(c) == 0 {
+			continue
+		}
+		if p, err := exec.LookPath(c[0]); err == nil {
+			out := append([]string{p}, c[1:]...)
+			return out, true
+		}
+	}
+	return nil, false
+}
+
+// FindRoot looks for the spec's markers from the file's folder upwards. Each
+// marker is tried over the whole chain before the next (go.work beats
+// go.mod). Falls back to projectRoot, or the file's folder.
+func (s *Spec) FindRoot(file, projectRoot string) string {
+	dir := filepath.Dir(file)
+	for _, mk := range s.RootMarkers {
+		for d := dir; ; d = filepath.Dir(d) {
+			if _, err := os.Stat(filepath.Join(d, mk)); err == nil {
+				return d
+			}
+			if d == filepath.Dir(d) {
+				break
+			}
+		}
+	}
+	if s.FileDirFallback || projectRoot == "" {
+		return dir
+	}
+	if rel, err := filepath.Rel(projectRoot, file); err == nil && !strings.HasPrefix(rel, "..") {
+		return projectRoot
+	}
+	return dir
+}
+
+var tailwindConfigs = []string{"tailwind.config.js", "tailwind.config.ts", "tailwind.config.cjs", "tailwind.config.mjs"}
+
+// TailwindRoot returns the Tailwind root for file: the folder holding a
+// tailwind.config.*, or (Tailwind v4) the nearest package.json folder when
+// a CSS file in the project imports "tailwindcss". Empty means no Tailwind.
+func TailwindRoot(file, projectRoot string, ignoreDirs []string) string {
+	for d := filepath.Dir(file); ; d = filepath.Dir(d) {
+		for _, c := range tailwindConfigs {
+			if _, err := os.Stat(filepath.Join(d, c)); err == nil {
+				return d
+			}
+		}
+		if d == projectRoot || d == filepath.Dir(d) {
+			break
+		}
+	}
+	if projectRoot == "" || !cssImportsTailwind(projectRoot, ignoreDirs) {
+		return ""
+	}
+	for d := filepath.Dir(file); ; d = filepath.Dir(d) {
+		if _, err := os.Stat(filepath.Join(d, "package.json")); err == nil {
+			return d
+		}
+		if d == projectRoot || d == filepath.Dir(d) {
+			break
+		}
+	}
+	return projectRoot
+}
+
+func cssImportsTailwind(root string, ignoreDirs []string) bool {
+	found := false
+	n := 0
+	stop := errStop{}
+	_ = walk.Walk(root, ignoreDirs, func(p string) error {
+		n++
+		if n > 5000 {
+			return stop
+		}
+		switch filepath.Ext(p) {
+		case ".css", ".scss", ".pcss":
+		default:
+			return nil
+		}
+		f, err := os.Open(p)
+		if err != nil {
+			return nil
+		}
+		defer f.Close()
+		sc := bufio.NewScanner(f)
+		for i := 0; sc.Scan() && i < 200; i++ {
+			l := sc.Text()
+			if strings.Contains(l, `@import "tailwindcss`) || strings.Contains(l, `@import 'tailwindcss`) {
+				found = true
+				return stop
+			}
+		}
+		return nil
+	})
+	return found
+}
+
+type errStop struct{}
+
+func (errStop) Error() string { return "stop" }
+
+// Version runs the binary with its version flag (best effort).
+func (s *Spec) Version(bin string) string {
+	args := s.VersionArgs
+	if len(args) == 0 {
+		args = []string{"--version"}
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	out, err := exec.CommandContext(ctx, bin, args...).CombinedOutput()
+	if err != nil {
+		return "?"
+	}
+	line := strings.TrimSpace(strings.SplitN(string(out), "\n", 2)[0])
+	if len(line) > 60 {
+		line = line[:60]
+	}
+	return line
+}
