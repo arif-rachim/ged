@@ -1,0 +1,126 @@
+# ged
+
+A small, fast terminal code editor written in Go. It edits JS, JSX, TS, TSX,
+JSON, Python, YAML, Go, Bash and Markdown (plus CSS/HTML for Tailwind), uses
+WebStorm-style shortcuts, and gets code intelligence (go to definition, find
+usages, "used by", hover, diagnostics, workspace symbols) from existing
+language servers over LSP.
+
+## Install
+
+```sh
+go install github.com/arif-rachim/ged/cmd/ged@latest
+```
+
+Needs Go 1.26+. Run `ged --check-servers` to see which external tools were
+found.
+
+```sh
+ged                       # empty buffer in the current folder
+ged src/app.tsx:42:7      # open at line 42, column 7
+ged a.go b.go README.md   # several files, one tab each
+ged --keytest             # print decoded key events (debug your terminal)
+ged --check-servers       # list language servers and versions
+```
+
+## External tools
+
+| Tool | Used for | Install |
+|---|---|---|
+| `rg` (ripgrep) | find in files (a built-in search is used without it) | `apt install ripgrep` / `brew install ripgrep` |
+| `tsgo` (or `typescript-language-server`, `vtsls`) | JS/JSX/TS/TSX | `npm i -g @typescript/native-preview` |
+| `basedpyright-langserver` (or `ty`, `pyright-langserver`) | Python | `pip install basedpyright` |
+| `vscode-json-language-server` | JSON | `npm i -g vscode-langservers-extracted` |
+| `yaml-language-server` | YAML (+ SchemaStore schemas) | `npm i -g yaml-language-server` |
+| `gopls` | Go | `go install golang.org/x/tools/gopls@latest` |
+| `bash-language-server` + `shellcheck` | Bash | `npm i -g bash-language-server` |
+| `marksman` | Markdown links and headings | [releases](https://github.com/artempyanykh/marksman/releases) |
+| `tailwindcss-language-server` | Tailwind classes in JSX/TSX/HTML/CSS | `npm i -g @tailwindcss/language-server` |
+
+Every server is optional: without one, highlighting, search and Search
+Everywhere (via the built-in symbol index) still work.
+
+## Shortcuts
+
+| Action | Key | Fallback |
+|---|---|---|
+| Save | Ctrl+S | |
+| Undo / Redo | Ctrl+Z / Ctrl+Shift+Z | Ctrl+Y |
+| Find / Replace in file | Ctrl+F / Ctrl+R | |
+| Find in files | Ctrl+Shift+F | Alt+F |
+| Replace in files | Ctrl+Shift+R | Alt+R |
+| Undo last replace in files | Ctrl+Shift+U | |
+| Go to line[:column] | Ctrl+G | |
+| Search Everywhere | Shift Shift | Ctrl+T, Alt+Space |
+| Go to file | Ctrl+Shift+N | Alt+N, Ctrl+P |
+| Go to class | Ctrl+N | Alt+C |
+| Go to symbol | Ctrl+Alt+Shift+N | Alt+S |
+| File structure | Ctrl+F12 | Alt+O |
+| Find action (command palette) | Ctrl+Shift+A | Alt+A |
+| Go to definition | Ctrl+B, F12 | |
+| Find usages | Alt+F7 | Ctrl+Alt+U |
+| Used by (incoming calls) | Ctrl+Alt+H | Alt+H |
+| Hover | Ctrl+K | |
+| Problems in file | Alt+E | |
+| Back / Forward | Ctrl+Alt+Left / Right | Alt+[ / Alt+] |
+| Next / previous result | F3 / Shift+F3 | |
+| Next / previous tab | Alt+Right / Alt+Left | Ctrl+PgDn / Ctrl+PgUp |
+| Close tab | Ctrl+W | |
+| Duplicate line | Ctrl+D | |
+| Comment line | Ctrl+/ | |
+| Quit | Ctrl+Q | |
+
+Inside prompts: Alt+C (case), Alt+W (whole word), Alt+X (regex), Alt+M (file
+mask, find in files). In Search Everywhere: Tab switches scope, prefixes `#`
+symbols, `@` current file, `:` line, `>` actions, `/` files; Alt+L includes
+library code. In the replace-in-files preview: Ctrl+Enter or Alt+Enter
+applies.
+
+Ctrl+Shift shortcuts and Double Shift need a terminal with the kitty keyboard
+protocol (kitty, WezTerm, foot, Ghostty, recent iTerm2/Alacritty). Elsewhere
+ged says so once in the status bar and the Alt fallbacks work. Many
+terminals keep Ctrl+Shift+F/C/V/T/N for themselves; see
+[docs/decisions.md](docs/decisions.md#known-conflicts).
+
+## Configuration
+
+`~/.config/ged/config.toml`:
+
+```toml
+hot_exit = false            # quit without asking; restore unsaved buffers next start
+
+[autosave]
+on_focus_lost = true
+on_switch = true
+after_delay = false
+delay_ms = 1000
+off = false
+autosave_exclude = ["*.lock"]
+
+[keys]
+"ctrl+k" = "hover"          # any command name; "" unbinds
+"alt+g" = "goto-line"
+
+[servers.python]
+commands = [["pyright-langserver", "--stdio"]]
+
+[servers.markdown]
+disabled = true
+```
+
+`ignore_dirs` (default `node_modules .git dist build __pycache__ .venv .ged`)
+applies to project search and the symbol index.
+
+Crash-recovery backups live in `~/.local/state/ged/backup/`; the symbol
+index cache in `<project>/.ged/index`.
+
+## Development
+
+```sh
+go test ./...            # unit + integration tests (servers that are missing are skipped)
+go test -short ./...     # skip the language-server integration tests
+go vet ./... && staticcheck ./...
+```
+
+Design notes are in [docs/decisions.md](docs/decisions.md), phase notes in
+[docs/progress.md](docs/progress.md).

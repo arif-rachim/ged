@@ -86,6 +86,40 @@ sequences. That keeps the dependency list short.
 - Position conversion (rune column <-> UTF-16 code unit / UTF-8 byte) lives
   only in `internal/lsp/position.go`.
 
+## Language server commands (checked December 2026)
+
+| Language | Command used | Checked how |
+|---|---|---|
+| JS/TS | `tsgo --lsp --stdio` | `tsgo --lsp --help` (7.0.0-dev) lists `-stdio`; without it tsgo expects `-pipe`/`-socket`, so `--stdio` is required |
+| JS/TS fallback | `typescript-language-server --stdio`, `vtsls --stdio` | project READMEs |
+| Python | `basedpyright-langserver --stdio`, then `ty server`, then `pyright-langserver --stdio` | ty docs (`ty server` starts the LSP) |
+| JSON | `vscode-json-language-server --stdio` | vscode-langservers-extracted |
+| YAML | `yaml-language-server --stdio` + `yaml.schemaStore.enable` sent via `workspace/didChangeConfiguration` and answered on `workspace/configuration` | |
+| Go | `gopls` (stdio is the default) | gopls v0.25 |
+| Bash | `bash-language-server start` | v5.8 |
+| Markdown | `marksman server` | release 2026-02-08 |
+| Tailwind | `tailwindcss-language-server --stdio` (npm `@tailwindcss/language-server`) | hover on `p-4` returns `.p-4 { padding: 1rem }` in the integration test |
+
+All of these were run by the integration tests in this environment.
+
+## Smaller choices
+
+- **Hover key**: Ctrl+Q is Quit in the spec table, so hover is Ctrl+K.
+- **Ctrl+Enter in Search Everywhere** opens the result in a tab, which is
+  what Enter does too: every opened file gets a tab (no split panes).
+- **Banner answers** (`R`/`K`/`D`/`X`) are plain letters while the banner is
+  shown; other keys type normally.
+- **Replace in files** applies with Ctrl+Enter or Alt+Enter from the preview
+  (Enter on a preview line opens that file), and Ctrl+Shift+U undoes the
+  whole operation. Open buffers with unsaved changes get the replacement in
+  the buffer (one undo step) instead of on disk.
+- **Racy mtimes**: a file whose mtime is within 2 s of now is always hashed,
+  because two writes within the timestamp granularity look identical by stat.
+- **Status messages** clear after 8 s.
+- **Workspace symbols** outside the project root (stdlib, module cache) are
+  hidden unless "include libraries" (Alt+L) is on.
+- **Index cache** lives in `<root>/.ged/index`; add `.ged/` to `.gitignore`.
+
 ## Packages beyond the suggested layout
 
 - `internal/app`: the Bubble Tea model that wires buffers, views, panels,

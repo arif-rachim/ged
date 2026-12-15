@@ -80,13 +80,15 @@ type Model struct {
 	now  func() time.Time
 
 	services bool
-	files    *fileState
-	nav      navHistory
-	find     findState
-	results  *resultSet
-	project  *projectState
-	lsp      *lspState
-	sym      *symbolState
+	// syncCmds runs commands synchronously (tests); results wait in syncQueue.
+	syncCmds  bool
+	syncQueue []tea.Msg
+	files     *fileState
+	nav       navHistory
+	find      findState
+	project   *projectState
+	lsp       *lspState
+	sym       *symbolState
 }
 
 // New creates the model and opens the requested files.
@@ -179,13 +181,22 @@ func (m *Model) setError(s string) {
 }
 
 func (m *Model) cmd(c tea.Cmd) {
-	if c != nil {
-		m.pending = append(m.pending, c)
+	if c == nil {
+		return
 	}
+	if m.syncCmds {
+		// Tests: run commands at once and queue their messages.
+		if msg := c(); msg != nil {
+			m.syncQueue = append(m.syncQueue, msg)
+		}
+		return
+	}
+	m.pending = append(m.pending, c)
 }
 
 // Update implements tea.Model.
 func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	var tickCmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
@@ -212,7 +223,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onBlur()
 	case tickMsg:
 		m.onTick(time.Time(msg))
-		m.cmd(m.tick())
+		tickCmd = m.tick()
 	case highlightMsg:
 		m.onHighlight(msg)
 	case FilesChangedMsg:
@@ -221,7 +232,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.handleServiceMsg(msg)
 	}
 	m.afterUpdate()
-	cmds := m.pending
+	cmds := append(m.pending, tickCmd)
 	m.pending = nil
 	if m.quit {
 		m.shutdown()
@@ -242,6 +253,12 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	}
 	if keymap.IsShift(k) || isModifierOnly(k.Code) {
 		return
+	}
+	if len(m.lsp.hover) > 0 {
+		m.lsp.hover = nil
+		if keymap.FromTea(k) == "esc" {
+			return
+		}
 	}
 	if m.picker != nil {
 		m.pickerKey(msg)
@@ -455,6 +472,9 @@ func (m *Model) render() ([]string, int, int) {
 		}
 	}
 	lines = append(lines, m.renderStatus())
+	if m.prompt == nil && m.picker == nil {
+		m.renderHover(lines, cx, cy)
+	}
 	if m.picker != nil {
 		cx, cy = m.renderPicker(lines, edTop, eh)
 	}
@@ -579,6 +599,7 @@ func (m *Model) openAt(path string, line, col int, record bool) *Document {
 	}
 	m.switchTo(i)
 	d := m.docs[i]
+	m.noteRecentFile(d.Abs)
 	if line > 0 {
 		c := col - 1
 		if c < 0 {
@@ -628,6 +649,9 @@ func itoa(i int) string { return strconv.Itoa(i) }
 func plural(n int, s string) string {
 	if n == 1 {
 		return fmt.Sprintf("%d %s", n, s)
+	}
+	if strings.HasSuffix(s, "ch") || strings.HasSuffix(s, "s") || strings.HasSuffix(s, "x") {
+		return fmt.Sprintf("%d %ses", n, s)
 	}
 	return fmt.Sprintf("%d %ss", n, s)
 }

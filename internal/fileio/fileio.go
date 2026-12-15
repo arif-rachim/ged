@@ -123,7 +123,6 @@ func writeInPlace(path string, data []byte, perm fs.FileMode) error {
 	return f.Close()
 }
 
-
 // IsReadOnly reports whether the current user cannot write path.
 func IsReadOnly(path string) bool {
 	fi, err := os.Stat(path)

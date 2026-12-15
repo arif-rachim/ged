@@ -231,6 +231,9 @@ func (m *Model) onFocus() {
 
 func (m *Model) onTick(now time.Time) {
 	fs := m.files
+	if m.status != "" && now.Sub(m.statusAt) > 8*time.Second {
+		m.status, m.statusErr = "", false
+	}
 	if m.cfg.Autosave.AfterDelay && fs.edited && now.Sub(fs.lastEdit) >= time.Duration(m.cfg.Autosave.DelayMS)*time.Millisecond {
 		fs.edited = false
 		m.autosaveAll()

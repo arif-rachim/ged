@@ -1,0 +1,9 @@
+x-base: &base
+  restart: always
+services:
+  web:
+    <<: *base
+    image: nginx
+  db:
+    <<: *base
+    image: postgres

@@ -47,8 +47,21 @@ func (h *harness) newModel(open ...string) *Model {
 		reqs = append(reqs, OpenRequest{Path: filepath.Join(h.dir, o)})
 	}
 	m := New(Options{Root: h.dir, Config: h.cfg, Files: reqs, NoServices: true, Now: h.clock.now})
+	m.syncCmds = true
 	m.Update(tea.WindowSizeMsg{Width: 100, Height: 30})
 	return m
+}
+
+// update sends msg and then every message produced by its commands.
+func (h *harness) update(msg tea.Msg) {
+	h.m.Update(msg)
+	for len(h.m.syncQueue) > 0 {
+		q := h.m.syncQueue
+		h.m.syncQueue = nil
+		for _, x := range q {
+			h.m.Update(x)
+		}
+	}
 }
 
 func (h *harness) path(name string) string { return filepath.Join(h.dir, name) }
@@ -73,12 +86,12 @@ func (h *harness) write(name, content string) {
 
 func (h *harness) typeText(s string) {
 	for _, r := range s {
-		h.m.Update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
+		h.update(tea.KeyPressMsg(tea.Key{Code: r, Text: string(r)}))
 	}
 }
 
 func (h *harness) key(code rune, mod tea.KeyMod) {
-	h.m.Update(tea.KeyPressMsg(tea.Key{Code: code, Mod: mod}))
+	h.update(tea.KeyPressMsg(tea.Key{Code: code, Mod: mod}))
 }
 
 func (h *harness) ctrl(r rune) { h.key(r, tea.ModCtrl) }
