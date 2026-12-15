@@ -616,6 +616,10 @@ func (m *Model) openAt(path string, line, col int, record bool) *Document {
 func (m *Model) centerCursor(d *Document) {
 	h := m.editorHeight()
 	d.View.Top = d.Buf.Cursor.Line - h/3
+	// Don't scroll past the end when the whole tail fits on screen.
+	if last := d.Buf.LineCount() - h; d.View.Top > last {
+		d.View.Top = last
+	}
 	if d.View.Top < 0 {
 		d.View.Top = 0
 	}
