@@ -599,6 +599,7 @@ func (m *Model) openAt(path string, line, col int, record bool) *Document {
 	}
 	m.switchTo(i)
 	d := m.docs[i]
+	m.noteRecentFile(d.Abs)
 	if line > 0 {
 		c := col - 1
 		if c < 0 {

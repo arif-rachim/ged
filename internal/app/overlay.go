@@ -38,6 +38,8 @@ type picker struct {
 	// onPrefix lets Search Everywhere switch tabs from a typed prefix.
 	status string
 	seq    int // increases on every query so stale async results are dropped
+	// lastRows keeps the scored rows so late LSP results can be merged.
+	lastRows []scored
 }
 
 // panel is the bottom results panel (find in files, usages, callers).
@@ -46,11 +48,10 @@ type panel struct {
 	list   ui.List
 	accept func(it *ui.Item)
 	// expand is called with Right/Left on tree panels (call hierarchy).
-	expand   func(it *ui.Item, open bool)
-	onKey    func(key string) bool
-	info     string
-	focused  bool
-	maxShown int
+	expand  func(it *ui.Item, open bool)
+	onKey   func(key string) bool
+	info    string
+	focused bool
 }
 
 func (m *Model) openPrompt(p *prompt) {

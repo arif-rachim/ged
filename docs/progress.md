@@ -64,3 +64,61 @@ Done.
   Dirty open buffers receive the change in the buffer; others are written to
   disk. `Ctrl+Shift+U` undoes the whole operation (files changed since are
   left alone).
+
+## Phase 4 — LSP integration
+
+Done.
+
+- `internal/lsp`: own JSON-RPC 2.0 client (Content-Length framing, requests,
+  notifications, server-to-client requests such as `workspace/configuration`).
+- Server manager: one process per (server, root), started the first time a
+  file it serves opens; fallbacks tried in order; a missing binary shows the
+  install command once and never crashes the editor; `shutdown` + `exit` on
+  quit.
+- A buffer can attach to several servers (Tailwind next to the TS server):
+  sync goes to all, definition / references / call hierarchy to the primary,
+  diagnostics merged and labelled by source, hover from all servers shown
+  together.
+- Incremental sync when the server allows it (full otherwise), version
+  bumped on every flush, 100 ms debounce, always flushed before a request.
+  Changes are converted to LSP ranges at edit time for UTF-8, UTF-16 and
+  UTF-32, and the server's negotiated `positionEncoding` picks which list is
+  sent.
+- Go to definition (picker for several results), find usages (panel grouped
+  by file), "used by" call tree (Right expands, Left collapses; falls back to
+  references), diagnostics in the gutter and status bar, hover popup.
+- `workspace/didChangeWatchedFiles` for changed files that are not open.
+- `ged --check-servers`.
+
+Tests: `internal/lsp/integration_test.go` starts the real servers against
+`testdata/` (TS, Python, Go incl. call hierarchy, YAML, Bash, Markdown,
+Tailwind hover on `p-4`), skipping any that is not installed;
+`internal/app/lsp_test.go` drives the editor against gopls (definition,
+usages, back, diagnostics after an edit).
+
+## Phase 4b — Search Everywhere
+
+Done.
+
+- `internal/symbols`: fuzzy matcher with tiers exact > prefix >
+  camel-hump/initials > fuzzy (`gUB`, `get_ub`, `US.find`), tag scanners for
+  JS/TS, Python, Go, Bash, Markdown headings and YAML keys, and an in-memory
+  index built in the background with a gob cache in `.ged/index`.
+- Popup with tabs All / Files / Classes / Symbols / Actions, prefixes
+  `#`, `@`, `:`, `>`, `/`, 50 ms debounce, stale queries dropped, recents
+  when empty, Alt+L includes library code, at most 100 rows plus "N more…".
+- Sources combined and de-duplicated: LSP `workspace/symbol` (results outside
+  the project hidden unless Alt+L), `documentSymbol` for the current file and
+  file structure, and the fallback tag index (works with no server at all;
+  also used by go to definition when no server answers).
+- Boosts: open and recent files, recently used symbols, the current language,
+  user code over libraries.
+- Speed: 25,000 symbols in 5,000 files answer in about 10 ms per query
+  (`TestSearchSpeed`).
+
+## Not done yet (Phase 5 and notes)
+
+- Phase 5 (rename, mouse, piece table) has not been started. Simple
+  auto-indent and bracket pairing from Phase 5 are in.
+- `workspaceSymbol/resolve` is declared but not used: a symbol without a
+  range opens at the top of its file.

@@ -517,12 +517,11 @@ func (m *Model) target(l lsp.Location, enc lsp.Encoding, cache map[string][]stri
 // ---- requests ----------------------------------------------------------------
 
 type lspLocationsMsg struct {
-	kind  string // "definition" | "references" | "callers-fallback"
-	locs  []lsp.Location
-	enc   lsp.Encoding
-	err   error
-	word  string
-	label string
+	kind string // "definition" | "references" | "callers-fallback"
+	locs []lsp.Location
+	enc  lsp.Encoding
+	err  error
+	word string
 }
 
 type lspHoverMsg struct {
