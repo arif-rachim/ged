@@ -75,6 +75,8 @@ type Theme struct {
 	Info      Style
 	TabActive Style
 	TabIdle   Style
+	TabBar    Style // empty part of the tab bar, overflow arrows, counter
+	TabDirty  int   // foreground of the unsaved-changes dot
 }
 
 // DefaultTheme is a dark theme using the 256-colour palette.
@@ -114,4 +116,6 @@ var DefaultTheme = Theme{
 	Info:      Style{FG: 75, BG: -1},
 	TabActive: Style{FG: 255, BG: 25, Bold: true},
 	TabIdle:   Style{FG: 248, BG: 236},
+	TabBar:    Style{FG: 244, BG: 234},
+	TabDirty:  214,
 }

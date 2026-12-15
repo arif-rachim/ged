@@ -134,6 +134,21 @@ non-goal.
   stale results, and a gopls run that completes `fmt.Sprin`), and
   `internal/lsp/completion_test.go`.
 
+## Tab bar
+
+- Every opened file gets a tab at the top; opening a file that is already
+  open switches to its tab. The active tab is highlighted, a tab with
+  unsaved changes shows an orange `●`, and the right end shows
+  `active/total`. Files with the same name show their parent directory
+  (`a/index.ts`, `b/index.ts`).
+- When tabs don't fit, the bar scrolls so the active tab stays visible and
+  shows `‹N` / `N›` for the tabs hidden on each side.
+- Commands (remappable): `next-tab`, `prev-tab` (also Ctrl+Tab in kitty
+  terminals), `switch-tab` (Ctrl+E popup, filterable, Enter returns to the
+  previous tab), `move-tab-left/right`, `close-other-tabs` (keeps unsaved
+  tabs).
+- Tests: `internal/app/tabs_test.go`.
+
 ## Not done yet (Phase 5 and notes)
 
 - Phase 5 (rename, mouse, piece table) has not been started. Simple
