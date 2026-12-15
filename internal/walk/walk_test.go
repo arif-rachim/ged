@@ -75,3 +75,42 @@ func TestMatchMask(t *testing.T) {
 		t.Fatal("empty mask")
 	}
 }
+
+func TestReadDirMatchesWalkRules(t *testing.T) {
+	root := t.TempDir()
+	os.Mkdir(filepath.Join(root, ".git"), 0o755)
+	mk(t, root, "src/a.ts", "src/b.log", "src/keep.log", "dist/out.js", "node_modules/x/index.js",
+		"sub/c.go", "sub/gen/z.go", "Zeta.md", "alpha.md")
+	os.WriteFile(filepath.Join(root, ".gitignore"), []byte("*.log\n!keep.log\n"), 0o644)
+	os.WriteFile(filepath.Join(root, "sub", ".gitignore"), []byte("gen/\n"), 0o644)
+	ig := []string{"node_modules", ".git", "dist"}
+	names := func(dir string) []string {
+		ents, err := ReadDir(root, dir, ig)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out []string
+		for _, e := range ents {
+			n := e.Name
+			if e.IsDir {
+				n += "/"
+			}
+			out = append(out, n)
+		}
+		return out
+	}
+	eq := func(got, want []string) {
+		t.Helper()
+		if len(got) != len(want) {
+			t.Fatalf("got %v want %v", got, want)
+		}
+		for i := range want {
+			if got[i] != want[i] {
+				t.Fatalf("got %v want %v", got, want)
+			}
+		}
+	}
+	eq(names(root), []string{"src/", "sub/", ".gitignore", "alpha.md", "Zeta.md"})
+	eq(names(filepath.Join(root, "src")), []string{"a.ts", "keep.log"})
+	eq(names(filepath.Join(root, "sub")), []string{".gitignore", "c.go"})
+}
