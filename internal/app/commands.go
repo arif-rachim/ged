@@ -1,0 +1,166 @@
+package app
+
+import (
+	"errors"
+	"strconv"
+	"strings"
+
+	"github.com/arif-rachim/ged/internal/buffer"
+	"github.com/arif-rachim/ged/internal/keymap"
+	"github.com/arif-rachim/ged/internal/ui"
+)
+
+func (m *Model) registerCommands() {
+	r := m.cmds
+	do := func(f func()) func() error { return func() error { f(); return nil } }
+
+	// File and app.
+	r.Register("save", "Save", func() error { return m.saveDoc(m.doc(), false) })
+	r.Register("save-all", "Save all", do(m.saveAll))
+	r.Register("quit", "Quit", do(m.requestQuit))
+	r.Register("close-tab", "Close tab", do(m.closeActive))
+	r.Register("next-tab", "Next tab", do(func() { m.switchTo((m.active + 1) % len(m.docs)) }))
+	r.Register("prev-tab", "Previous tab", do(func() { m.switchTo((m.active + len(m.docs) - 1) % len(m.docs)) }))
+	r.Register("reload-from-disk", "Reload file from disk", do(m.reloadActive))
+
+	// Editing.
+	r.Register("undo", "Undo", do(func() {
+		if !m.doc().Buf.Undo() {
+			m.setStatus("Nothing to undo")
+		}
+	}))
+	r.Register("redo", "Redo", do(func() {
+		if !m.doc().Buf.Redo() {
+			m.setStatus("Nothing to redo")
+		}
+	}))
+	r.Register("copy", "Copy", do(func() { m.copySelection(false) }))
+	r.Register("cut", "Cut", do(func() { m.copySelection(true) }))
+	r.Register("paste", "Paste", do(m.paste))
+	r.Register("select-all", "Select all", do(func() {
+		b := m.doc().Buf
+		b.Checkpoint()
+		b.Anchor = buffer.Pos{}
+		b.Cursor = b.End()
+	}))
+	r.Register("duplicate-line", "Duplicate line or selection", do(m.duplicateLine))
+	r.Register("toggle-comment", "Comment/uncomment line", do(m.toggleComment))
+	r.Register("newline", "New line", do(m.newline))
+	r.Register("backspace", "Delete previous character", do(m.backspace))
+	r.Register("delete", "Delete next character", do(m.deleteForward))
+	r.Register("delete-word-left", "Delete previous word", do(func() { m.deleteWord(true) }))
+	r.Register("delete-word-right", "Delete next word", do(func() { m.deleteWord(false) }))
+	r.Register("indent", "Indent", do(m.indent))
+	r.Register("unindent", "Unindent", do(m.unindent))
+	r.Register("escape", "Escape", do(m.escape))
+
+	// Movement.
+	moves := []struct {
+		name string
+		mo   motion
+	}{
+		{"left", mLeft}, {"right", mRight}, {"up", mUp}, {"down", mDown},
+		{"word-left", mWordLeft}, {"word-right", mWordRight}, {"home", mHome}, {"end", mEnd},
+		{"page-up", mPageUp}, {"page-down", mPageDown}, {"doc-start", mDocStart}, {"doc-end", mDocEnd},
+	}
+	for _, mv := range moves {
+		mo := mv.mo
+		title := strings.ReplaceAll(mv.name, "-", " ")
+		r.Register("move-"+mv.name, "Move "+title, do(func() { m.move(mo, false) }))
+		r.Register("select-"+mv.name, "Select "+title, do(func() { m.move(mo, true) }))
+	}
+	r.Register("page-up", "Page up", do(func() { m.move(mPageUp, false) }))
+	r.Register("page-down", "Page down", do(func() { m.move(mPageDown, false) }))
+
+	// Search and navigation.
+	r.Register("goto-line", "Go to line[:column]", do(m.gotoLinePrompt))
+	r.Register("find", "Find in file", do(func() { m.openFind(false) }))
+	r.Register("replace", "Replace in file", do(func() { m.openFind(true) }))
+	r.Register("next-result", "Next result", do(func() { m.stepResult(1) }))
+	r.Register("prev-result", "Previous result", do(func() { m.stepResult(-1) }))
+	r.Register("nav-back", "Navigate back", do(m.navBack))
+	r.Register("nav-forward", "Navigate forward", do(m.navForward))
+	r.Register("find-in-files", "Find in files", do(func() { m.openProjectSearch(false) }))
+	r.Register("replace-in-files", "Replace in files", do(func() { m.openProjectSearch(true) }))
+	r.Register("undo-replace-in-files", "Undo last replace in files", do(m.undoReplaceInFiles))
+
+	// Code intelligence.
+	r.Register("goto-definition", "Go to definition", do(m.gotoDefinition))
+	r.Register("find-usages", "Find usages", do(m.findUsages))
+	r.Register("show-callers", "Show callers (used by)", do(m.showCallers))
+	r.Register("hover", "Show hover info", do(m.hover))
+	r.Register("show-diagnostics", "Show problems in file", do(m.showDiagnostics))
+	r.Register("restart-servers", "Restart language servers", do(m.restartServers))
+
+	// Search Everywhere family.
+	r.Register("search-everywhere", "Search Everywhere", do(func() { m.openEverywhere(tabAll, "") }))
+	r.Register("goto-file", "Go to file", do(func() { m.openEverywhere(tabFiles, "") }))
+	r.Register("goto-class", "Go to class", do(func() { m.openEverywhere(tabClasses, "") }))
+	r.Register("goto-symbol", "Go to symbol", do(func() { m.openEverywhere(tabSymbols, "") }))
+	r.Register("command-palette", "Find action", do(func() { m.openEverywhere(tabActions, "") }))
+	r.Register("file-structure", "File structure", do(m.fileStructure))
+	r.Register("toggle-libraries", "Toggle library results", do(m.toggleLibraries))
+}
+
+func (m *Model) escape() {
+	b := m.doc().Buf
+	switch {
+	case b.HasSelection():
+		b.Checkpoint()
+		b.Anchor = b.Cursor
+	case m.panel != nil:
+		m.panel = nil
+		m.focus = focusEditor
+	case m.find.active:
+		m.find.active = false
+	default:
+		m.status = ""
+	}
+}
+
+func (m *Model) gotoLinePrompt() {
+	d := m.doc()
+	m.openPrompt(&prompt{
+		input: ui.Input{Prompt: "Go to line[:column]: "},
+		onSubmit: func(s string) {
+			m.closePrompt()
+			line, col, err := parseLineCol(s)
+			if err != nil {
+				m.setError(err.Error())
+				return
+			}
+			m.recordJump()
+			d.Buf.Checkpoint()
+			d.Buf.SetCursor(buffer.Pos{Line: line - 1, Col: max(0, col-1)}, false)
+			d.WantCol = -1
+			m.centerCursor(d)
+		},
+	})
+}
+
+// parseLineCol parses "120" or "120:15" (1-based).
+func parseLineCol(s string) (int, int, error) {
+	s = strings.TrimSpace(s)
+	parts := strings.SplitN(s, ":", 2)
+	line, err := strconv.Atoi(strings.TrimSpace(parts[0]))
+	if err != nil || line < 1 {
+		return 0, 0, errors.New("invalid line: " + s)
+	}
+	col := 1
+	if len(parts) == 2 && strings.TrimSpace(parts[1]) != "" {
+		col, err = strconv.Atoi(strings.TrimSpace(parts[1]))
+		if err != nil || col < 1 {
+			return 0, 0, errors.New("invalid column: " + s)
+		}
+	}
+	return line, col, nil
+}
+
+// keyHint returns the first binding of cmd for display.
+func (m *Model) keyHint(cmd string) string {
+	keys := m.keys.KeysFor(cmd)
+	if len(keys) == 0 {
+		return ""
+	}
+	return keymap.Display(keys[0])
+}

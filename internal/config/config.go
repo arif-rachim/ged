@@ -1,0 +1,99 @@
+// Package config loads ~/.config/ged/config.toml.
+package config
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/BurntSushi/toml"
+)
+
+// Autosave settings. Modes combine; Off disables everything.
+type Autosave struct {
+	Off         bool     `toml:"off"`
+	OnFocusLost bool     `toml:"on_focus_lost"`
+	OnSwitch    bool     `toml:"on_switch"`
+	AfterDelay  bool     `toml:"after_delay"`
+	DelayMS     int      `toml:"delay_ms"`
+	Exclude     []string `toml:"autosave_exclude"`
+}
+
+// Server overrides the command(s) and root markers for one language server
+// key ("typescript", "python", "go", "tailwind", ...).
+type Server struct {
+	// Commands are tried in order; the first whose binary is on PATH wins.
+	Commands    [][]string     `toml:"commands"`
+	RootMarkers []string       `toml:"root_markers"`
+	Settings    map[string]any `toml:"settings"`
+	Disabled    bool           `toml:"disabled"`
+}
+
+// Config is the whole file.
+type Config struct {
+	Autosave Autosave `toml:"autosave"`
+	HotExit  bool     `toml:"hot_exit"`
+	// Keys maps key -> command name. An empty command unbinds the key.
+	Keys map[string]string `toml:"keys"`
+	// IgnoreDirs are skipped by project search and the symbol index.
+	IgnoreDirs []string          `toml:"ignore_dirs"`
+	Servers    map[string]Server `toml:"servers"`
+	// BackupDir overrides the crash-recovery directory.
+	BackupDir string `toml:"backup_dir"`
+	// PollInterval in ms for the mtime polling fallback (0 = default 2000).
+	PollMS int `toml:"poll_ms"`
+}
+
+// DefaultIgnoreDirs is the default skip list.
+var DefaultIgnoreDirs = []string{"node_modules", ".git", "dist", "build", "__pycache__", ".venv", ".ged"}
+
+// Default returns the built-in configuration.
+func Default() *Config {
+	return &Config{
+		Autosave:   Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
+		IgnoreDirs: append([]string(nil), DefaultIgnoreDirs...),
+		Keys:       map[string]string{},
+		Servers:    map[string]Server{},
+	}
+}
+
+// Path returns the config file location.
+func Path() string {
+	if x := os.Getenv("XDG_CONFIG_HOME"); x != "" {
+		return filepath.Join(x, "ged", "config.toml")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "ged", "config.toml")
+}
+
+// Load reads path over the defaults. A missing file is not an error.
+func Load(path string) (*Config, error) {
+	c := Default()
+	data, err := os.ReadFile(path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return c, nil
+	}
+	if err != nil {
+		return c, err
+	}
+	if _, err := toml.Decode(string(data), c); err != nil {
+		return Default(), err
+	}
+	if c.Autosave.DelayMS <= 0 {
+		c.Autosave.DelayMS = 1000
+	}
+	return c, nil
+}
+
+// StateDir returns ~/.local/state/ged (or the OS equivalent).
+func StateDir() string {
+	if x := os.Getenv("XDG_STATE_HOME"); x != "" {
+		return filepath.Join(x, "ged")
+	}
+	if d, err := os.UserCacheDir(); err == nil && os.Getenv("HOME") == "" {
+		return filepath.Join(d, "ged")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "state", "ged")
+}

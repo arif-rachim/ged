@@ -1,0 +1,636 @@
+// Package app is the Bubble Tea model that ties buffers, views, panels,
+// commands and background services together.
+package app
+
+import (
+	"fmt"
+	"os"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	tea "charm.land/bubbletea/v2"
+
+	"github.com/arif-rachim/ged/internal/buffer"
+	"github.com/arif-rachim/ged/internal/command"
+	"github.com/arif-rachim/ged/internal/config"
+	"github.com/arif-rachim/ged/internal/keymap"
+	"github.com/arif-rachim/ged/internal/view"
+)
+
+// OpenRequest is a file to open at start-up, with an optional position
+// (1-based line and column; 0 = unset).
+type OpenRequest struct {
+	Path      string
+	Line, Col int
+}
+
+// Options configures a new Model.
+type Options struct {
+	Root   string
+	Config *config.Config
+	Files  []OpenRequest
+	// NoServices disables file watching, LSP and indexing (tests).
+	NoServices bool
+	// Now overrides the clock (tests).
+	Now func() time.Time
+}
+
+type focus int
+
+const (
+	focusEditor focus = iota
+	focusPanel
+)
+
+// Model is the editor state.
+type Model struct {
+	root  string
+	cfg   *config.Config
+	keys  *keymap.Keymap
+	cmds  *command.Registry
+	theme *view.Theme
+
+	docs   []*Document
+	active int
+
+	width, height int
+
+	status    string
+	statusErr bool
+	statusAt  time.Time
+	savedFlag time.Time // shows a short "saved" indicator
+
+	clipboard string
+
+	prompt *prompt
+	picker *picker
+	panel  *panel
+	focus  focus
+
+	pending []tea.Cmd
+	quit    bool
+
+	kitty      bool
+	kittyKnown bool
+	shift      keymap.DoubleShiftDetector
+
+	send func(tea.Msg)
+	now  func() time.Time
+
+	services bool
+	files    *fileState
+	nav      navHistory
+	find     findState
+	results  *resultSet
+	project  *projectState
+	lsp      *lspState
+	sym      *symbolState
+}
+
+// New creates the model and opens the requested files.
+func New(opts Options) *Model {
+	cfg := opts.Config
+	if cfg == nil {
+		cfg = config.Default()
+	}
+	root := opts.Root
+	if root == "" {
+		root, _ = os.Getwd()
+	}
+	root, _ = filepath.Abs(root)
+	m := &Model{
+		root:     root,
+		cfg:      cfg,
+		keys:     keymap.Default(),
+		cmds:     command.NewRegistry(),
+		theme:    &view.DefaultTheme,
+		width:    80,
+		height:   24,
+		now:      opts.Now,
+		services: !opts.NoServices,
+		send:     func(tea.Msg) {},
+	}
+	if m.now == nil {
+		m.now = time.Now
+	}
+	for k, c := range cfg.Keys {
+		if err := m.keys.Bind(k, c); err != nil {
+			m.setError("config: " + err.Error())
+		}
+	}
+	m.registerCommands()
+	m.initFiles()
+	m.initProject()
+	m.initLSP()
+	m.initSymbols()
+	for _, f := range opts.Files {
+		m.openAt(f.Path, f.Line, f.Col, false)
+	}
+	m.restoreHotExit(len(opts.Files) == 0)
+	if len(m.docs) == 0 {
+		m.docs = append(m.docs, newUntitled())
+	}
+	return m
+}
+
+// SetSender gives the model a way to post messages from goroutines
+// (tea.Program.Send). Background services start here.
+func (m *Model) SetSender(send func(tea.Msg)) {
+	m.send = send
+	if m.services {
+		m.startServices()
+	}
+}
+
+type kittyTimeoutMsg struct{}
+type tickMsg time.Time
+
+// Init implements tea.Model.
+func (m *Model) Init() tea.Cmd {
+	return tea.Batch(
+		tea.Tick(500*time.Millisecond, func(time.Time) tea.Msg { return kittyTimeoutMsg{} }),
+		m.tick(),
+	)
+}
+
+func (m *Model) tick() tea.Cmd {
+	return tea.Tick(time.Second, func(t time.Time) tea.Msg { return tickMsg(t) })
+}
+
+func (m *Model) doc() *Document { return m.docs[m.active] }
+
+// Docs exposes the open documents (tests and main).
+func (m *Model) Docs() []*Document { return m.docs }
+
+// Active returns the active document.
+func (m *Model) Active() *Document { return m.doc() }
+
+// Status returns the current status message.
+func (m *Model) Status() string { return m.status }
+
+func (m *Model) setStatus(s string) {
+	m.status, m.statusErr, m.statusAt = s, false, m.now()
+}
+
+func (m *Model) setError(s string) {
+	m.status, m.statusErr, m.statusAt = s, true, m.now()
+}
+
+func (m *Model) cmd(c tea.Cmd) {
+	if c != nil {
+		m.pending = append(m.pending, c)
+	}
+}
+
+// Update implements tea.Model.
+func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	switch msg := msg.(type) {
+	case tea.WindowSizeMsg:
+		m.width, m.height = msg.Width, msg.Height
+	case tea.KeyboardEnhancementsMsg:
+		m.kittyKnown = true
+		m.kitty = msg.SupportsKeyDisambiguation()
+		if !m.kitty {
+			m.kittyHint()
+		}
+	case kittyTimeoutMsg:
+		if !m.kittyKnown {
+			m.kittyKnown = true
+			m.kittyHint()
+		}
+	case tea.KeyPressMsg:
+		m.handleKey(msg)
+	case tea.KeyReleaseMsg:
+		// Only presses matter.
+	case tea.PasteMsg:
+		m.handlePaste(msg.Content)
+	case tea.FocusMsg:
+		m.onFocus()
+	case tea.BlurMsg:
+		m.onBlur()
+	case tickMsg:
+		m.onTick(time.Time(msg))
+		m.cmd(m.tick())
+	case highlightMsg:
+		m.onHighlight(msg)
+	case FilesChangedMsg:
+		m.filesChanged(msg.Paths)
+	default:
+		m.handleServiceMsg(msg)
+	}
+	m.afterUpdate()
+	cmds := m.pending
+	m.pending = nil
+	if m.quit {
+		m.shutdown()
+		cmds = append(cmds, tea.Quit)
+	}
+	return m, tea.Batch(cmds...)
+}
+
+func (m *Model) kittyHint() {
+	m.setStatus("Terminal has no kitty keyboard protocol: use Alt fallbacks for Ctrl+Shift shortcuts (Alt+F, Alt+N, Alt+A...)")
+}
+
+func (m *Model) handleKey(msg tea.KeyPressMsg) {
+	k := msg.Key()
+	if m.shift.Press(k, m.now()) {
+		m.runCommand(m.lookupOr(keymap.DoubleShift))
+		return
+	}
+	if keymap.IsShift(k) || isModifierOnly(k.Code) {
+		return
+	}
+	if m.picker != nil {
+		m.pickerKey(msg)
+		return
+	}
+	if m.prompt != nil {
+		m.promptKey(msg)
+		return
+	}
+	if d := m.doc(); d.Banner != bannerNone && m.bannerKey(keymap.FromTea(k)) {
+		return
+	}
+	if m.panel != nil && m.panel.focused && m.panelKey(msg) {
+		return
+	}
+	key := keymap.FromTea(k)
+	if c, ok := m.keys.Lookup(key); ok {
+		m.runCommand(c)
+		return
+	}
+	if k.Text != "" && k.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModSuper) == 0 {
+		m.insertTyped(k.Text)
+		return
+	}
+	if key != "" {
+		m.setStatus("Unbound key: " + keymap.Display(key))
+	}
+}
+
+func (m *Model) lookupOr(key string) string {
+	c, _ := m.keys.Lookup(key)
+	return c
+}
+
+func isModifierOnly(r rune) bool {
+	switch r {
+	case tea.KeyLeftCtrl, tea.KeyRightCtrl, tea.KeyLeftAlt, tea.KeyRightAlt,
+		tea.KeyLeftSuper, tea.KeyRightSuper, tea.KeyLeftMeta, tea.KeyRightMeta,
+		tea.KeyLeftHyper, tea.KeyRightHyper, tea.KeyCapsLock, tea.KeyNumLock,
+		tea.KeyIsoLevel3Shift, tea.KeyIsoLevel5Shift:
+		return true
+	}
+	return false
+}
+
+func (m *Model) handlePaste(s string) {
+	switch {
+	case m.picker != nil:
+		m.picker.input.Insert(s)
+		m.picker.query(m.picker.input.String(), m.picker.tab)
+	case m.prompt != nil && !m.prompt.noInput:
+		m.prompt.input.Insert(s)
+		if m.prompt.onChange != nil {
+			m.prompt.onChange(m.prompt.input.String())
+		}
+	default:
+		m.insertBlock(s)
+	}
+}
+
+// runCommand executes a named command and reports errors in the status bar.
+func (m *Model) runCommand(name string) {
+	if name == "" {
+		return
+	}
+	if err := m.cmds.Run(name); err != nil {
+		m.setError(err.Error())
+	}
+}
+
+// RunCommand is exported for tests.
+func (m *Model) RunCommand(name string) { m.runCommand(name) }
+
+func (m *Model) afterUpdate() {
+	if len(m.docs) == 0 {
+		m.docs = append(m.docs, newUntitled())
+		m.active = 0
+	}
+	if m.active >= len(m.docs) {
+		m.active = len(m.docs) - 1
+	}
+	d := m.doc()
+	line := d.Buf.Line(d.Buf.Cursor.Line)
+	vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
+	d.View.Follow(d.Buf.Cursor.Line, vc, m.editorHeight(), m.textWidth())
+	m.scheduleHighlight(d)
+	m.afterEdit()
+}
+
+// ---- layout ----------------------------------------------------------------
+
+func (m *Model) bannerHeight() int {
+	if m.doc().Banner != bannerNone {
+		return 1
+	}
+	return 0
+}
+
+func (m *Model) panelHeight() int {
+	if m.panel == nil {
+		return 0
+	}
+	h := m.height * 2 / 5
+	if h < 4 {
+		h = 4
+	}
+	return h
+}
+
+func (m *Model) promptHeight() int {
+	if m.prompt != nil {
+		return 1
+	}
+	return 0
+}
+
+func (m *Model) editorHeight() int {
+	h := m.height - 2 - m.bannerHeight() - m.panelHeight() - m.promptHeight()
+	if h < 1 {
+		h = 1
+	}
+	return h
+}
+
+func (m *Model) textWidth() int {
+	return m.width - view.GutterWidth(m.doc().Buf.LineCount())
+}
+
+// View implements tea.Model.
+func (m *Model) View() tea.View {
+	var v tea.View
+	v.AltScreen = true
+	v.ReportFocus = true
+	v.KeyboardEnhancements.ReportEventTypes = true
+	v.KeyboardEnhancements.ReportAllKeysAsEscapeCodes = true
+	v.KeyboardEnhancements.ReportAlternateKeys = true
+	v.KeyboardEnhancements.ReportAssociatedText = true
+	v.WindowTitle = "ged — " + m.doc().Name()
+	if m.width <= 0 || m.height <= 0 {
+		return v
+	}
+	lines, cx, cy := m.render()
+	v.SetContent(strings.Join(lines, "\n"))
+	if cx >= 0 {
+		v.Cursor = tea.NewCursor(cx, cy)
+		v.Cursor.Shape = tea.CursorBar
+		v.Cursor.Blink = false
+	}
+	return v
+}
+
+// Render returns the screen lines (exported for tests).
+func (m *Model) Render() []string {
+	l, _, _ := m.render()
+	return l
+}
+
+func (m *Model) render() ([]string, int, int) {
+	th := m.theme
+	d := m.doc()
+	lines := make([]string, 0, m.height)
+	lines = append(lines, m.renderTabs())
+	if m.bannerHeight() > 0 {
+		lines = append(lines, th.Banner.SGR()+view.Fit(" "+m.bannerText(), m.width)+view.Reset)
+	}
+	edTop := len(lines)
+	eh := m.editorHeight()
+	lines = append(lines, view.Render(view.Frame{
+		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: m.width, Height: eh,
+		TabWidth: d.Indent.TabWidth, Spans: d.spans, Marks: m.marksFor(d, d.View.Top, eh),
+		Gutter: m.gutterFor(d), Theme: th,
+	})...)
+	cx, cy := -1, -1
+	if m.focus == focusEditor || m.panel == nil || !m.panel.focused {
+		line := d.Buf.Line(d.Buf.Cursor.Line)
+		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
+		cx = view.GutterWidth(d.Buf.LineCount()) + vc - d.View.Left
+		cy = edTop + d.Buf.Cursor.Line - d.View.Top
+		if cy < edTop || cy >= edTop+eh {
+			cx, cy = -1, -1
+		}
+	}
+	if m.panel != nil {
+		ph := m.panelHeight()
+		title := " " + m.panel.title
+		if m.panel.info != "" {
+			title += "  " + m.panel.info
+		}
+		hs := th.TabIdle
+		if m.panel.focused {
+			hs = th.TabActive
+			cx, cy = -1, -1
+		}
+		lines = append(lines, hs.SGR()+view.Fit(title, m.width)+view.Reset)
+		lines = append(lines, m.panel.list.Render(m.width, ph-1, th)...)
+	}
+	if m.prompt != nil {
+		pl, pcx := m.prompt.input.Render(m.width, view.Plain)
+		if m.prompt.info != nil {
+			info := m.prompt.info()
+			iw := view.StringWidth(info)
+			if iw < m.width/2 {
+				pl, pcx = m.prompt.input.Render(m.width-iw-1, view.Plain)
+				pl += " " + th.StatusDim.SGR() + info + view.Reset
+			}
+		}
+		lines = append(lines, pl)
+		cx, cy = pcx, len(lines)-1
+		if m.prompt.noInput {
+			cx = view.StringWidth(m.prompt.input.Prompt)
+		}
+	}
+	lines = append(lines, m.renderStatus())
+	if m.picker != nil {
+		cx, cy = m.renderPicker(lines, edTop, eh)
+	}
+	return lines, cx, cy
+}
+
+func (m *Model) renderTabs() string {
+	th := m.theme
+	var sb strings.Builder
+	w := 0
+	for i, d := range m.docs {
+		name := " " + d.Name()
+		if d.Buf.Dirty() {
+			name += " ●"
+		}
+		if d.Deleted {
+			name += " ✗"
+		}
+		name += " "
+		st := th.TabIdle
+		if i == m.active {
+			st = th.TabActive
+		}
+		nw := view.StringWidth(name)
+		if w+nw > m.width {
+			break
+		}
+		sb.WriteString(st.SGR() + name)
+		w += nw
+	}
+	sb.WriteString(th.TabIdle.SGR() + strings.Repeat(" ", max(0, m.width-w)) + view.Reset)
+	return sb.String()
+}
+
+func (m *Model) renderStatus() string {
+	th := m.theme
+	d := m.doc()
+	left := " " + d.Path
+	if d.Untitled() {
+		left = " [untitled]"
+	}
+	if d.Buf.Dirty() {
+		left += " [+]"
+	}
+	if d.Conflict {
+		left += " [conflict]"
+	}
+	if d.Deleted {
+		left += " [deleted on disk]"
+	}
+	if d.ReadOnly {
+		left += " [RO]"
+	}
+	if !m.savedFlag.IsZero() && m.now().Sub(m.savedFlag) < 2*time.Second {
+		left += " ✓saved"
+	}
+	right := d.Lang.Name + "  " + strconv.Itoa(d.Buf.Cursor.Line+1) + ":" + strconv.Itoa(d.Buf.Cursor.Col+1)
+	if s := m.lspStatus(d); s != "" {
+		right += "  " + s
+	}
+	if s := m.indexStatus(); s != "" {
+		right += "  " + s
+	}
+	right += " "
+	msg := m.status
+	if msg == "" {
+		msg = m.diagnosticAtCursor()
+	}
+	lw := view.StringWidth(left)
+	rw := view.StringWidth(right)
+	mid := m.width - lw - rw
+	if mid < 0 {
+		left = view.FitLeft(left, max(0, m.width-rw))
+		lw = view.StringWidth(left)
+		mid = m.width - lw - rw
+	}
+	ms := th.StatusDim
+	if m.statusErr {
+		ms = th.Status
+		ms.FG = 203
+	}
+	return th.Status.SGR() + left + ms.SGR() + view.Fit("  "+msg, max(0, mid)) + th.Status.SGR() + view.Fit(right, m.width-lw-max(0, mid)) + view.Reset
+}
+
+// ---- opening and switching ---------------------------------------------
+
+func (m *Model) findDoc(abs string) int {
+	for i, d := range m.docs {
+		if d.Abs == abs {
+			return i
+		}
+	}
+	return -1
+}
+
+// openAt opens path (switching to it when already open) and moves to the
+// 1-based line/col when given. record=true adds the jump to navigation
+// history.
+func (m *Model) openAt(path string, line, col int, record bool) *Document {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		m.setError(err.Error())
+		return nil
+	}
+	if record {
+		m.recordJump()
+	}
+	i := m.findDoc(abs)
+	if i < 0 {
+		d, err := openDocument(m.root, abs)
+		if err != nil {
+			m.setError(err.Error())
+			return nil
+		}
+		// Replace a pristine untitled buffer.
+		if len(m.docs) == 1 && m.docs[0].Untitled() && !m.docs[0].Buf.Dirty() {
+			m.docs = m.docs[:0]
+		}
+		m.docs = append(m.docs, d)
+		i = len(m.docs) - 1
+		m.onDocOpened(d)
+	}
+	m.switchTo(i)
+	d := m.docs[i]
+	if line > 0 {
+		c := col - 1
+		if c < 0 {
+			c = 0
+		}
+		d.Buf.Checkpoint()
+		d.Buf.SetCursor(buffer.Pos{Line: line - 1, Col: c}, false)
+		d.WantCol = -1
+		m.centerCursor(d)
+	}
+	return d
+}
+
+func (m *Model) centerCursor(d *Document) {
+	h := m.editorHeight()
+	d.View.Top = d.Buf.Cursor.Line - h/3
+	if d.View.Top < 0 {
+		d.View.Top = 0
+	}
+}
+
+func (m *Model) switchTo(i int) {
+	if i == m.active || i < 0 || i >= len(m.docs) {
+		m.active = max(0, min(i, len(m.docs)-1))
+		return
+	}
+	prev := m.docs[m.active]
+	m.active = i
+	m.onSwitchAway(prev)
+}
+
+func (m *Model) closeDoc(i int) {
+	d := m.docs[i]
+	m.onDocClosed(d)
+	m.docs = append(m.docs[:i], m.docs[i+1:]...)
+	if m.active >= len(m.docs) {
+		m.active = len(m.docs) - 1
+	}
+	if len(m.docs) == 0 {
+		m.docs = append(m.docs, newUntitled())
+		m.active = 0
+	}
+}
+
+func itoa(i int) string { return strconv.Itoa(i) }
+
+func plural(n int, s string) string {
+	if n == 1 {
+		return fmt.Sprintf("%d %s", n, s)
+	}
+	return fmt.Sprintf("%d %ss", n, s)
+}
+
+// ReportError shows an error in the status bar.
+func (m *Model) ReportError(s string) { m.setError(s) }

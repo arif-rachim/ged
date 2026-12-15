@@ -1,0 +1,212 @@
+package view
+
+import (
+	"strconv"
+	"strings"
+
+	"github.com/arif-rachim/ged/internal/buffer"
+	"github.com/arif-rachim/ged/internal/highlight"
+)
+
+// Mark is a background highlight on part of a line (search matches).
+type Mark struct {
+	Start, End int // rune columns
+	BG         int
+}
+
+// GutterMark is a one-character marker in the gutter (diagnostics).
+type GutterMark struct {
+	Char  rune
+	Style Style
+}
+
+// Frame is everything needed to draw the text area.
+type Frame struct {
+	Buf       *buffer.Buffer
+	Top, Left int
+	Width     int // total width including gutter
+	Height    int
+	TabWidth  int
+	Spans     [][]highlight.Span
+	Marks     map[int][]Mark
+	Gutter    map[int]GutterMark
+	Theme     *Theme
+}
+
+// GutterWidth returns the gutter width for a buffer with n lines: one
+// marker column, the line number and a space.
+func GutterWidth(n int) int {
+	d := len(strconv.Itoa(n))
+	if d < 3 {
+		d = 3
+	}
+	return d + 2
+}
+
+// Viewport is the scroll position of one buffer.
+type Viewport struct {
+	Top, Left int
+}
+
+// Follow scrolls so (line, visualCol) is visible in a text area of size
+// h x w, keeping a small vertical margin.
+func (v *Viewport) Follow(line, vcol, h, w int) {
+	margin := 2
+	if h < 8 {
+		margin = 0
+	}
+	if line < v.Top+margin {
+		v.Top = line - margin
+	}
+	if line >= v.Top+h-margin {
+		v.Top = line - h + margin + 1
+	}
+	if v.Top < 0 {
+		v.Top = 0
+	}
+	if w > 0 {
+		if vcol < v.Left {
+			v.Left = vcol
+		}
+		if vcol >= v.Left+w {
+			v.Left = vcol - w + 1
+		}
+	}
+	if v.Left < 0 {
+		v.Left = 0
+	}
+}
+
+// Render draws Height lines of exactly Width cells each.
+func Render(f Frame) []string {
+	th := f.Theme
+	if th == nil {
+		th = &DefaultTheme
+	}
+	gw := GutterWidth(f.Buf.LineCount())
+	tw := f.Width - gw
+	if tw < 1 {
+		tw = 1
+	}
+	sel := f.Buf.Selection()
+	hasSel := f.Buf.HasSelection()
+	out := make([]string, 0, f.Height)
+	var sb strings.Builder
+	for row := 0; row < f.Height; row++ {
+		sb.Reset()
+		ln := f.Top + row
+		if ln >= f.Buf.LineCount() {
+			sb.WriteString(th.Gutter.SGR())
+			sb.WriteString(Fit("~", gw))
+			sb.WriteString(Reset)
+			sb.WriteString(strings.Repeat(" ", tw))
+			out = append(out, sb.String())
+			continue
+		}
+		// Gutter.
+		gs := th.Gutter
+		if ln == f.Buf.Cursor.Line {
+			gs = th.GutterCur
+		}
+		mark := " "
+		ms := gs
+		if gm, ok := f.Gutter[ln]; ok {
+			mark = string(gm.Char)
+			ms = gm.Style
+		}
+		sb.WriteString(ms.SGR())
+		sb.WriteString(mark)
+		sb.WriteString(gs.SGR())
+		num := strconv.Itoa(ln + 1)
+		sb.WriteString(strings.Repeat(" ", gw-2-len(num)))
+		sb.WriteString(num)
+		sb.WriteString(" ")
+
+		var spans []highlight.Span
+		if ln < len(f.Spans) {
+			spans = f.Spans[ln]
+		}
+		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, tw, f.TabWidth, spans, f.Marks[ln], hasSel, sel, th)
+		sb.WriteString(Reset)
+		out = append(out, sb.String())
+	}
+	return out
+}
+
+func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, hasSel bool, sel buffer.Range, th *Theme) {
+	vc := 0  // visual column within the line
+	out := 0 // cells written
+	si := 0
+	var cur Style
+	first := true
+	emit := func(st Style, s string, w int) {
+		if first || st != cur {
+			sb.WriteString(st.SGR())
+			cur = st
+			first = false
+		}
+		sb.WriteString(s)
+		out += w
+	}
+	for i, r := range line {
+		if out >= width {
+			break
+		}
+		rw := RuneWidth(r, vc, tabW)
+		st := th.Text
+		for si < len(spans) && spans[si].End <= i {
+			si++
+		}
+		if si < len(spans) && spans[si].Start <= i {
+			if s, ok := th.Syntax[spans[si].Class]; ok {
+				st = s
+			}
+		}
+		for _, m := range marks {
+			if i >= m.Start && i < m.End {
+				st.BG = m.BG
+			}
+		}
+		if hasSel && inSel(sel, ln, i) {
+			st.BG = th.Selection
+		}
+		if vc+rw <= left {
+			vc += rw
+			continue
+		}
+		glyph := string(r)
+		switch {
+		case r == '\t':
+			glyph = strings.Repeat(" ", rw)
+		case r < 0x20 || r == 0x7f:
+			glyph = "?"
+		case rw == 0:
+			glyph = ""
+		}
+		if vc < left { // wide char cut by the left edge
+			glyph = strings.Repeat(" ", vc+rw-left)
+			rw = vc + rw - left
+		}
+		if out+rw > width { // does not fit at the right edge
+			emit(st, strings.Repeat(" ", width-out), width-out)
+			break
+		}
+		vc += RuneWidth(r, vc, tabW)
+		emit(st, glyph, rw)
+	}
+	// Selection that covers the line break.
+	if out < width && hasSel && ln >= sel.Start.Line && ln < sel.End.Line {
+		st := th.Text
+		st.BG = th.Selection
+		emit(st, " ", 1)
+	}
+	if out < width {
+		sb.WriteString(Reset)
+		sb.WriteString(strings.Repeat(" ", width-out))
+	}
+}
+
+func inSel(sel buffer.Range, line, col int) bool {
+	p := buffer.Pos{Line: line, Col: col}
+	return !p.Less(sel.Start) && p.Less(sel.End)
+}
