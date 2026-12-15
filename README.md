@@ -61,6 +61,7 @@ Everywhere (via the built-in symbol index) still work.
 | Find usages | Alt+F7 | Ctrl+Alt+U |
 | Used by (incoming calls) | Ctrl+Alt+H | Alt+H |
 | Hover | Ctrl+K | |
+| Autocomplete (opens by itself while typing; Tab accepts, ↑/↓ choose, Esc closes) | Ctrl+Space | |
 | Problems in file | Alt+E | |
 | Back / Forward | Ctrl+Alt+Left / Right | Alt+[ / Alt+] |
 | Next / previous result | F3 / Shift+F3 | |

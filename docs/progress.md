@@ -116,6 +116,24 @@ Done.
 - Speed: 25,000 symbols in 5,000 files answer in about 10 ms per query
   (`TestSearchSpeed`).
 
+## Autocomplete (added after Phase 4b)
+
+Done. Asked for by Arif after the spec listed an autocomplete UI as a
+non-goal.
+
+- `textDocument/completion` from the primary server (no snippet support
+  declared; snippet text from servers is flattened to plain text).
+- The popup opens by itself after an identifier character (80 ms debounce)
+  or a server trigger character such as `.`, and on Ctrl+Space. Typing
+  narrows the list locally (case-sensitive prefix > prefix > subsequence,
+  then the server's sortText).
+- Tab accepts (one undo step, uses the item's textEdit when given), ↑/↓ or
+  Ctrl+N/P choose, Esc closes. Enter, cursor moves and other commands close
+  it; Tab indents as before when no popup is open. Stale answers are dropped.
+- Tests: `internal/app/complete_test.go` (filtering, keys, textEdit, undo,
+  stale results, and a gopls run that completes `fmt.Sprin`), and
+  `internal/lsp/completion_test.go`.
+
 ## Not done yet (Phase 5 and notes)
 
 - Phase 5 (rename, mouse, piece table) has not been started. Simple

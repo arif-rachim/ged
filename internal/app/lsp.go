@@ -44,6 +44,8 @@ type lspState struct {
 	hinted   map[string]bool
 	twRoots  map[string]string // dir -> tailwind root ("" = none)
 	hover    []string
+	comp     *completion
+	compSeq  int
 	twMu     sync.Mutex
 }
 
@@ -310,6 +312,10 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 		m.onLocations(msg)
 	case lspHoverMsg:
 		m.onHover(msg)
+	case compTickMsg:
+		m.onCompTick(msg)
+	case lspCompletionMsg:
+		m.onCompletion(msg)
 	case lspCallsMsg:
 		m.onCalls(msg)
 	default:

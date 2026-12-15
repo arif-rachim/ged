@@ -132,6 +132,14 @@ All of these were run by the integration tests in this environment.
 - `internal/backup`: hot-backup files for crash recovery.
 - `internal/config`: TOML config.
 
+## Autocomplete
+
+- Tab (not Enter) accepts a suggestion, as Arif asked; Enter keeps making a
+  new line so typing is never hijacked. Tab indents when no popup is open.
+- Only the primary server is asked (Tailwind is not merged in) and
+  `completionItem/resolve`, `additionalTextEdits` (auto-imports) and snippet
+  tab stops are not supported yet: snippets insert their default text.
+
 ## Open questions
 
 - Piece table: not needed yet; a 10k-line file edits instantly with rune
