@@ -58,6 +58,7 @@ var DefaultBindings = [][2]string{
 	{DoubleShift, "search-everywhere"},
 	{"ctrl+t", "search-everywhere"},
 	{"alt+space", "search-everywhere"},
+	{"ctrl+space", "complete"},
 	{"ctrl+shift+n", "goto-file"},
 	{"alt+n", "goto-file"},
 	{"ctrl+p", "goto-file"},

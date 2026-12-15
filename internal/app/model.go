@@ -260,7 +260,11 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 			return
 		}
 	}
+	if m.picker == nil && m.prompt == nil && m.completionKey(keymap.FromTea(k)) {
+		return
+	}
 	if m.picker != nil {
+		m.closeCompletion()
 		m.pickerKey(msg)
 		return
 	}
@@ -277,10 +281,12 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	key := keymap.FromTea(k)
 	if c, ok := m.keys.Lookup(key); ok {
 		m.runCommand(c)
+		m.completionAfterKey("", c)
 		return
 	}
 	if k.Text != "" && k.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModSuper) == 0 {
 		m.insertTyped(k.Text)
+		m.completionAfterKey(k.Text, "")
 		return
 	}
 	if key != "" {
@@ -305,6 +311,7 @@ func isModifierOnly(r rune) bool {
 }
 
 func (m *Model) handlePaste(s string) {
+	m.closeCompletion()
 	switch {
 	case m.picker != nil:
 		m.picker.input.Insert(s)
@@ -474,6 +481,7 @@ func (m *Model) render() ([]string, int, int) {
 	lines = append(lines, m.renderStatus())
 	if m.prompt == nil && m.picker == nil {
 		m.renderHover(lines, cx, cy)
+		m.renderCompletion(lines, cx, cy)
 	}
 	if m.picker != nil {
 		cx, cy = m.renderPicker(lines, edTop, eh)

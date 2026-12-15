@@ -141,10 +141,14 @@ func clientCapabilities() map[string]any {
 			},
 		},
 		"textDocument": map[string]any{
-			"synchronization":    map[string]any{"didSave": true, "dynamicRegistration": false},
-			"definition":         map[string]any{"linkSupport": true},
-			"references":         map[string]any{},
-			"hover":              map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
+			"synchronization": map[string]any{"didSave": true, "dynamicRegistration": false},
+			"definition":      map[string]any{"linkSupport": true},
+			"references":      map[string]any{},
+			"hover":           map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
+			"completion": map[string]any{
+				"completionItem": map[string]any{"snippetSupport": false, "insertReplaceSupport": false},
+				"contextSupport": true,
+			},
 			"documentSymbol":     map[string]any{"hierarchicalDocumentSymbolSupport": true, "symbolKind": map[string]any{"valueSet": seq(1, 26)}},
 			"callHierarchy":      map[string]any{"dynamicRegistration": false},
 			"publishDiagnostics": map[string]any{"relatedInformation": false, "versionSupport": true},
@@ -445,4 +449,31 @@ func (c *Client) Kill() {
 	if c.cmd != nil && c.cmd.Process != nil {
 		_ = c.cmd.Process.Kill()
 	}
+}
+
+// Completion asks for completion items at pos. trigger is the character
+// that triggered the request ("" for an explicit or identifier request).
+func (c *Client) Completion(ctx context.Context, uri string, pos Position, trigger string) ([]CompletionItem, error) {
+	p := tdp(uri, pos)
+	if trigger != "" {
+		p["context"] = map[string]any{"triggerKind": 2, "triggerCharacter": trigger}
+	} else {
+		p["context"] = map[string]any{"triggerKind": 1}
+	}
+	var raw json.RawMessage
+	if err := c.conn.Call(ctx, "textDocument/completion", p, &raw); err != nil {
+		return nil, err
+	}
+	return DecodeCompletion(raw), nil
+}
+
+// TriggerCharacters returns the server's completion trigger characters.
+func (c *Client) TriggerCharacters() []string {
+	var p struct {
+		TriggerCharacters []string `json:"triggerCharacters"`
+	}
+	if raw, ok := c.caps["completionProvider"]; ok {
+		_ = json.Unmarshal(raw, &p)
+	}
+	return p.TriggerCharacters
 }
