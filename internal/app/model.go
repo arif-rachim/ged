@@ -83,12 +83,12 @@ type Model struct {
 	// syncCmds runs commands synchronously (tests); results wait in syncQueue.
 	syncCmds  bool
 	syncQueue []tea.Msg
-	files    *fileState
-	nav      navHistory
-	find     findState
-	project  *projectState
-	lsp      *lspState
-	sym      *symbolState
+	files     *fileState
+	nav       navHistory
+	find      findState
+	project   *projectState
+	lsp       *lspState
+	sym       *symbolState
 }
 
 // New creates the model and opens the requested files.
