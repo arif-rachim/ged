@@ -12,7 +12,10 @@ language servers over LSP.
 go install github.com/arif-rachim/ged/cmd/ged@latest
 ```
 
-Needs Go 1.26+. Run `ged --check-servers` to see which external tools were
+Or download a ready-made binary for Linux, macOS or Windows from the
+[Releases](https://github.com/arif-rachim/ged/releases) page.
+
+Needs Go 1.26+ (only when installing with `go install`). Run `ged --check-servers` to see which external tools were
 found.
 
 ```sh
@@ -150,3 +153,18 @@ go vet ./... && staticcheck ./...
 
 Design notes are in [docs/decisions.md](docs/decisions.md), phase notes in
 [docs/progress.md](docs/progress.md).
+
+## Making a release
+
+Push a tag that starts with `v`:
+
+```sh
+git tag v0.1.0
+git push origin v0.1.0
+```
+
+The `Release` workflow (`.github/workflows/release.yml`) runs the tests,
+builds `ged` for Linux, macOS and Windows (amd64 and arm64) with the tag as
+the version shown by `ged --version`, and publishes the archives plus
+`checksums.txt` as a GitHub Release with generated notes. A tag with a dash,
+such as `v0.2.0-beta.1`, becomes a pre-release.
