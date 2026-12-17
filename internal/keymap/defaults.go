@@ -83,6 +83,10 @@ var DefaultBindings = [][2]string{
 	{"ctrl+k", "hover"},
 	{"ctrl+shift+u", "undo-replace-in-files"},
 	{"alt+e", "show-diagnostics"},
+
+	// Help
+	{"f1", "show-shortcuts"},
+	{"alt+k", "show-shortcuts"},
 }
 
 // Default returns a keymap with DefaultBindings.

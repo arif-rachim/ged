@@ -101,6 +101,9 @@ func (m *Model) registerCommands() {
 	r.Register("command-palette", "Find action", do(func() { m.openEverywhere(tabActions, "") }))
 	r.Register("file-structure", "File structure", do(m.fileStructure))
 	r.Register("toggle-libraries", "Toggle library results", do(m.toggleLibraries))
+
+	// Help.
+	r.Register("show-shortcuts", "Keyboard shortcuts", do(m.showShortcuts))
 }
 
 func (m *Model) escape() {
