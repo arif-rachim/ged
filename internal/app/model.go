@@ -97,6 +97,9 @@ type Model struct {
 	menu      menuState
 	mouse     mouseState
 	occur     occurState
+	bookmarks []bookmark
+	hadState  bool         // the project had a state file
+	fileUndo  func() error // takes back the last rename or delete
 	// tabHits are the tab bar cells of each tab, from the last render.
 	tabHits []tabHit
 	// followed is the state the viewport last followed the cursor for;
@@ -142,6 +145,7 @@ func New(opts Options) *Model {
 	m.initLSP()
 	m.initSymbols()
 	m.initTree()
+	m.loadProjectState()
 	for _, f := range opts.Files {
 		m.openAt(f.Path, f.Line, f.Col, false)
 	}

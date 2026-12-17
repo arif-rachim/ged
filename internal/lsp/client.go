@@ -138,6 +138,7 @@ func clientCapabilities() map[string]any {
 			"workspaceFolders":       true,
 			"workspaceEdit":          map[string]any{"documentChanges": true},
 			"applyEdit":              true,
+			"fileOperations":         map[string]any{"willRename": true, "didRename": false},
 			"diagnostics":            map[string]any{"refreshSupport": true},
 			"executeCommand":         map[string]any{},
 			"didChangeConfiguration": map[string]any{"dynamicRegistration": false},

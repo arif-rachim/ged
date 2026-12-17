@@ -35,7 +35,7 @@ func newHarness(t *testing.T, files map[string]string, open ...string) *harness 
 		}
 	}
 	cfg := config.Default()
-	cfg.BackupDir = filepath.Join(dir, ".backup")
+	cfg.BackupDir = t.TempDir()
 	cfg.ProjectTree = false // tests that need the tree open it
 	h := &harness{t: t, dir: dir, clock: &fakeClock{t: time.Unix(1_700_000_000, 0)}, cfg: cfg}
 	h.m = h.newModel(open...)
@@ -401,7 +401,7 @@ func TestWatcherDetectsAtomicRename(t *testing.T) {
 	p := filepath.Join(dir, "notes.txt")
 	os.WriteFile(p, []byte("v1\n"), 0o644)
 	cfg := config.Default()
-	cfg.BackupDir = filepath.Join(dir, ".backup")
+	cfg.BackupDir = t.TempDir()
 	m := New(Options{Root: dir, Config: cfg, Files: []OpenRequest{{Path: p}}})
 	msgs := make(chan tea.Msg, 16)
 	m.SetSender(func(msg tea.Msg) { msgs <- msg })

@@ -71,6 +71,8 @@ type panel struct {
 	focused bool
 	// apply carries out a previewed change (replace in files).
 	apply func()
+	// applyLabel names it in the panel's menu.
+	applyLabel string
 }
 
 func (m *Model) openPrompt(p *prompt) {

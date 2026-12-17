@@ -84,6 +84,10 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Go to definition | Ctrl+B, F12 | |
 | Find usages | Alt+F7 | Ctrl+Alt+U |
 | Call hierarchy (callers, and their callers) | Ctrl+Alt+H | Alt+H |
+| Rename or move, delete, in the project tree (Ctrl+Z there undoes it) | F2, Delete | |
+| Set or remove bookmark / list them | F11 / Shift+F11 | Alt+Shift+B / Alt+Shift+K |
+| Problems in the whole project | Alt+Shift+E | |
+| Local history, TODO and FIXME list | File and Code menus | |
 | Move line up / down | Alt+Shift+Up / Down | |
 | Extend / shrink selection (word, argument, call, block...) | Alt+Up / Alt+Down | |
 | Add a cursor at the next occurrence / remove the last | Alt+J / Alt+Shift+J | Ctrl+Alt+Shift+J: all |
@@ -101,7 +105,7 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Back / Forward to where you were | Alt+Left / Alt+Right | Ctrl+Alt+Left / Right, Alt+[ / Alt+] |
 | Next / previous result | F3 / Shift+F3 | |
 | Next / previous tab | Ctrl+PgDn / Ctrl+PgUp | Ctrl+Tab / Ctrl+Shift+Tab (kitty terminals) |
-| List open tabs and jump to one (Enter = previous tab) | Ctrl+E | |
+| Recent files: open tabs, then closed ones (Enter = previous tab) | Ctrl+E | |
 | Move tab left / right | Alt+Shift+Left / Alt+Shift+Right | Ctrl+Shift+PgUp / Ctrl+Shift+PgDn |
 | Close tab | Ctrl+W | |
 | Close other tabs (keeps tabs with unsaved changes) | Find action: "Close other tabs" | |

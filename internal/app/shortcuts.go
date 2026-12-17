@@ -19,7 +19,7 @@ type shortcutSection struct {
 
 var shortcutSections = []shortcutSection{
 	{"File and tabs", []string{"new-file", "save", "save-all", "close-tab", "close-other-tabs", "next-tab", "prev-tab", "switch-tab",
-		"move-tab-left", "move-tab-right", "reload-from-disk", "quit"}},
+		"move-tab-left", "move-tab-right", "reload-from-disk", "local-history", "rename-file", "delete-file", "undo-file-operation", "quit"}},
 	{"Editing", []string{"undo", "redo", "copy", "cut", "paste", "select-all", "duplicate-line", "move-lines-up", "move-lines-down", "toggle-comment",
 		"newline", "backspace", "delete", "delete-word-left", "delete-word-right", "indent", "unindent", "escape"}},
 	{"Cursor and selection", []string{
@@ -32,10 +32,10 @@ var shortcutSections = []shortcutSection{
 	{"Search", []string{"find", "replace", "next-result", "prev-result", "find-in-files", "replace-in-files",
 		"undo-replace-in-files", "goto-line"}},
 	{"Navigation", []string{"search-everywhere", "goto-file", "goto-class", "goto-symbol", "file-structure",
-		"command-palette", "nav-back", "nav-forward", "toggle-libraries"}},
+		"command-palette", "nav-back", "nav-forward", "toggle-bookmark", "show-bookmarks", "toggle-libraries"}},
 	{"Code intelligence", []string{"show-actions", "goto-definition", "goto-implementation", "goto-type", "find-usages", "show-callers", "rename-symbol", "hover", "complete",
 		"parameter-info", "reformat", "fix-eslint",
-		"show-diagnostics", "install-servers", "restart-servers"}},
+		"show-diagnostics", "show-project-problems", "show-todos", "install-servers", "restart-servers"}},
 	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree"}},
 	{"Help", []string{"show-shortcuts", "show-menu"}},
 }
@@ -53,6 +53,7 @@ var contextShortcuts = [][2]string{
 	{"Open in new tab (popups)", "Ctrl+Enter"},
 	{"Move in lists (popups)", "Up/Down, Ctrl+P/Ctrl+N, PgUp/PgDn"},
 	{"Accept completion", "Tab, Enter"},
+	{"Project tree: rename or move, delete, undo", "F2, Delete, Ctrl+Z"},
 	{"Project tree: move, open, expand", "Up/Down, Enter, Space, Left/Right"},
 	{"Menus: move, run", "Arrows, Enter"},
 	{"Close popup, menu or panel", "Esc"},

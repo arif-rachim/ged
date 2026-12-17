@@ -1,6 +1,7 @@
 package app
 
 import (
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -232,7 +233,7 @@ func (m *Model) closeOtherTabs() {
 
 // switchTabPicker lists the open tabs in a popup; typing filters them.
 func (m *Model) switchTabPicker() {
-	p := &picker{title: "Open tabs"}
+	p := &picker{title: "Recent files"}
 	p.input.Prompt = "› "
 	p.query = func(q string, _ int) {
 		labels := m.tabLabels()
@@ -256,12 +257,30 @@ func (m *Model) switchTabPicker() {
 			}
 			items = append(items, ui.Item{Badge: badge, Label: labels[i], Hits: r.Positions, Detail: detail, Right: strconv.Itoa(i + 1), Data: d})
 		}
+		n := len(items)
+		for _, f := range m.sym.recentFiles {
+			rel := relPath(m.root, f)
+			r := symbols.Match(q, rel)
+			if m.findDoc(f) >= 0 || (q != "" && r.Tier == symbols.TierNone) {
+				continue
+			}
+			if _, err := os.Stat(f); err != nil {
+				continue
+			}
+			if len(items) == n && n > 0 {
+				items = append(items, ui.Item{Header: true, Label: "Closed"})
+			}
+			items = append(items, ui.Item{Badge: " ", Label: rel, Hits: r.Positions, Data: f})
+		}
 		p.list.SetItems(items)
 		if q == "" {
 			p.list.Sel = sel
 		}
 	}
 	p.accept = func(it *ui.Item, _ bool) {
+		if f, ok := it.Data.(string); ok {
+			m.openAt(f, 0, 0, true)
+		}
 		if d, ok := it.Data.(*Document); ok {
 			if i := m.findDocPtr(d); i >= 0 {
 				m.goToTab(i)
