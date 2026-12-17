@@ -141,7 +141,7 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 		}
 		more = append(more, m.cmdItem("duplicate-line", ""))
 	}
-	m.openContextMenu(mo.X, mo.Y, edit, code, more, m.gitItems(d, p.Line), m.revealItem(d))
+	m.openContextMenu(mo.X, mo.Y, edit, code, more, m.runItems(d, p.Line), m.gitItems(d, p.Line), m.revealItem(d))
 }
 
 func (m *Model) tabContext(mo tea.Mouse) {

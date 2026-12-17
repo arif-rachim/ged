@@ -92,6 +92,8 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Next / previous change since the last commit | Ctrl+Alt+Shift+Down / Up | click the bar beside the line |
 | Split editor, go to the other side / close the split | Alt+\ / Alt+Shift+\ | |
 | Fold / unfold block | Alt+- / Alt+= | click the arrow left of the line number |
+| Run a package.json script, program or tests / run the last one again | Alt+X / Shift+F10 | click ▶ beside a test or script |
+| Run the test at the cursor / stop | Alt+Shift+X / Ctrl+F2 | Ctrl+Shift+F10 |
 | Move line up / down | Alt+Shift+Up / Down | |
 | Extend / shrink selection (word, argument, call, block...) | Alt+Up / Alt+Down | |
 | Add a cursor at the next occurrence / remove the last | Alt+J / Alt+Shift+J | Ctrl+Alt+Shift+J: all |

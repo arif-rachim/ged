@@ -152,10 +152,12 @@ func (m *Model) editorFrame(d *Document, v view.Viewport, w, h int, focused bool
 		f.Gutter = map[int]view.GutterMark{}
 	}
 	for _, l := range rows {
-		if _, taken := f.Gutter[l]; taken || (!focused && !d.folds.has(l)) {
+		if _, taken := f.Gutter[l]; taken || (!focused && !d.folds.has(l) && !m.runMark(d, l)) {
 			continue
 		}
-		if r, ok := m.foldMark(d, l); ok {
+		if m.runMark(d, l) && !d.folds.has(l) {
+			f.Gutter[l] = view.GutterMark{Char: '▶', Style: m.theme.GitAdded}
+		} else if r, ok := m.foldMark(d, l); ok {
 			f.Gutter[l] = view.GutterMark{Char: r, Style: m.theme.GutterCur}
 		}
 	}

@@ -63,6 +63,9 @@ func (m *Model) shutdown() {
 	}
 	m.stopLSP()
 	m.stopIndexer()
+	if m.run.proc != nil {
+		m.run.proc.Kill()
+	}
 	m.saveProjectState()
 }
 
