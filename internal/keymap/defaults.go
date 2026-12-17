@@ -29,6 +29,7 @@ var DefaultBindings = [][2]string{
 	{"ctrl+a", "select-all"},
 	{"ctrl+d", "duplicate-line"},
 	{"ctrl+/", "toggle-comment"},
+	{"ctrl+_", "toggle-comment"}, // what Ctrl+/ sends in terminals without the kitty protocol
 	{"enter", "newline"},
 	{"backspace", "backspace"},
 	{"delete", "delete"},

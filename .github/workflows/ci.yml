@@ -1,0 +1,28 @@
+name: CI
+
+# Runs vet, unit tests and the end-to-end tests (e2e/) on every push to
+# main and on every pull request. gopls is installed so the language-server
+# end-to-end tests run too; other servers are missing and their tests skip.
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Install gopls
+        run: go install golang.org/x/tools/gopls@latest
+      - name: Vet
+        run: go vet ./...
+      - name: Test
+        run: go test ./...
