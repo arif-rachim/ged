@@ -177,3 +177,7 @@ builds `ged` for Linux, macOS and Windows (amd64 and arm64) with the tag as
 the version shown by `ged --version`, and publishes the archives plus
 `checksums.txt` as a GitHub Release with generated notes. A tag with a dash,
 such as `v0.2.0-beta.1`, becomes a pre-release.
+
+Creating the release on GitHub's "Draft a new release" page with a new tag
+works too: the workflow then attaches the files to that release instead of
+making a second one.
