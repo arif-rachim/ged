@@ -18,10 +18,10 @@ type menuDef struct {
 
 var menus = []menuDef{
 	{"File", []string{"new-file", "goto-file", "", "save", "save-all", "reload-from-disk", "", "close-tab", "close-other-tabs", "", "quit"}},
-	{"Edit", []string{"undo", "redo", "", "cut", "copy", "paste", "select-all", "", "duplicate-line", "toggle-comment", "indent", "unindent"}},
+	{"Edit", []string{"undo", "redo", "", "cut", "copy", "paste", "select-all", "extend-selection", "", "select-next-occurrence", "select-all-occurrences", "", "duplicate-line", "move-lines-up", "move-lines-down", "toggle-comment", "indent", "unindent"}},
 	{"View", []string{"toggle-project-tree", "reveal-in-project-tree", "", "switch-tab", "next-tab", "prev-tab", "move-tab-left", "move-tab-right"}},
 	{"Search", []string{"find", "replace", "next-result", "prev-result", "", "find-in-files", "replace-in-files", "undo-replace-in-files"}},
-	{"Go", []string{"search-everywhere", "goto-class", "goto-symbol", "file-structure", "goto-line", "",
+	{"Go", []string{"search-everywhere", "goto-class", "goto-symbol", "file-structure", "goto-line", "goto-bracket", "",
 		"goto-definition", "goto-implementation", "goto-type", "find-usages", "show-callers", "", "nav-back", "nav-forward"}},
 	{"Code", []string{"show-actions", "complete", "parameter-info", "hover", "rename-symbol", "show-diagnostics", "", "reformat", "fix-eslint", "", "toggle-libraries", "install-servers", "restart-servers"}},
 	{"Help", []string{"show-shortcuts", "command-palette"}},

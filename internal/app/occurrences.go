@@ -58,7 +58,7 @@ func (m *Model) updateOccurrences() {
 
 	at := b.WordAt(b.Cursor)
 	// A selection hides them, unless it is the symbol itself (double click).
-	if m.symbolAt(d, b.Cursor) == "" || (b.HasSelection() && b.Selection() != at) || d.blockSel() != nil {
+	if m.symbolAt(d, b.Cursor) == "" || (b.HasSelection() && b.Selection() != at) || d.blockSel() != nil || len(d.carets()) > 0 {
 		o.at, o.ranges = buffer.Range{}, nil
 		o.seq++
 		return

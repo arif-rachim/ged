@@ -88,6 +88,8 @@ func (m *Model) onDocClosed(d *Document) {
 func (m *Model) onBufferChange(d *Document, c buffer.Change) {
 	m.files.lastEdit = m.now()
 	m.files.edited = true
+	d.caretState.shift(c)
+	d.snippet.shift(c)
 	m.lspOnChange(d, c)
 }
 

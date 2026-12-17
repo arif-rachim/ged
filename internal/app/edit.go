@@ -284,6 +284,9 @@ func (m *Model) indent() {
 		m.blockReplace(d, s, d.Indent.Unit())
 		return
 	}
+	if len(d.carets()) == 0 && d.caretState.live == nil && (m.snippetTab(1) || m.expandTemplate()) {
+		return
+	}
 	if !b.HasSelection() {
 		b.BeginGroup("type")
 		unit := d.Indent.Unit()
@@ -300,6 +303,9 @@ func (m *Model) indent() {
 
 func (m *Model) unindent() {
 	if m.readOnlyGuard(m.doc()) {
+		return
+	}
+	if m.doc().caretState.live == nil && m.snippetTab(-1) {
 		return
 	}
 	m.shiftLines(false)

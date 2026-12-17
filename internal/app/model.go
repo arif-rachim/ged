@@ -318,12 +318,18 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	}
 	key := keymap.FromTea(k)
 	if c, ok := m.keys.Lookup(key); ok {
+		if m.runAtCarets(c, "") {
+			return
+		}
 		m.runCommand(c)
 		m.completionAfterKey("", c)
 		m.signatureAfterKey("")
 		return
 	}
 	if k.Text != "" && k.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModSuper) == 0 {
+		if m.runAtCarets("", k.Text) {
+			return
+		}
 		m.insertTyped(k.Text)
 		m.completionAfterKey(k.Text, "")
 		m.signatureAfterKey(k.Text)
@@ -483,10 +489,11 @@ func (m *Model) render() ([]string, int, int) {
 	}
 	edTop := len(lines)
 	eh := m.editorHeight()
+	ranges, carets := d.caretMarks()
 	lines = append(lines, view.Render(view.Frame{
 		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: mw, Height: eh,
 		TabWidth: d.Indent.TabWidth, Spans: d.spans, Marks: m.marksFor(d, d.View.Top, eh),
-		Gutter: m.gutterFor(d), Block: d.blockMark(), Theme: th,
+		Gutter: m.gutterFor(d), Block: d.blockMark(), Ranges: ranges, Carets: carets, Theme: th,
 	})...)
 	cx, cy := -1, -1
 	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {

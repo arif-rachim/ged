@@ -269,7 +269,9 @@ func (m *Model) completionKey(key string) bool {
 		}
 		m.acceptCompletion()
 	case "tab":
-		m.acceptCompletion()
+		if p.moved || !m.expandTemplate() {
+			m.acceptCompletion()
+		}
 	case "down", "ctrl+n":
 		p.sel, p.moved = (p.sel+1)%len(p.shown), true
 	case "up", "ctrl+p":
@@ -311,12 +313,23 @@ func (m *Model) acceptCompletion() {
 	}
 	start = min(start, cur.Col)
 	before := b.TextRange(buffer.Range{End: buffer.Pos{Line: cur.Line, Col: start}})
-	b.Checkpoint()
-	b.BeginGroup("")
-	e := b.Replace(buffer.Range{Start: buffer.Pos{Line: cur.Line, Col: start}, End: buffer.Pos{Line: cur.Line, Col: end}}, text)
-	b.SetCursor(e, false)
-	b.Checkpoint()
-	d.WantCol = -1
+	r := buffer.Range{Start: buffer.Pos{Line: cur.Line, Col: start}, End: buffer.Pos{Line: cur.Line, Col: end}}
+	snip, stops := it.Snippet()
+	if k := strings.IndexByte(snip, '('); k > 0 && end < len(line) && line[end] == '(' {
+		snip, stops, text = "", nil, snip[:k] // the call has its brackets already
+	}
+	if snip != "" {
+		m.insertSnippet(r, snip, stops)
+	} else {
+		b.Checkpoint()
+		b.BeginGroup("")
+		b.SetCursor(b.Replace(r, text), false)
+		b.Checkpoint()
+		d.WantCol = -1
+	}
+	if strings.HasSuffix(strings.TrimSpace(snip), ")") {
+		m.signatureAfterKey("(")
+	}
 	m.addImport(p, it, before)
 }
 
@@ -379,7 +392,7 @@ func (m *Model) onImport(msg lspImportMsg) {
 // the editor: typed is the inserted text, cmd the command that ran.
 func (m *Model) completionAfterKey(typed, cmd string) {
 	d := m.doc()
-	if d.blockSel() != nil { // a suggestion would only go to one line
+	if d.blockSel() != nil || len(d.carets()) > 0 { // a suggestion would only go to one line
 		m.closeCompletion()
 		return
 	}

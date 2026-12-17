@@ -173,7 +173,7 @@ func clientCapabilities() map[string]any {
 			"hover":             map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
 			"completion": map[string]any{
 				"completionItem": map[string]any{
-					"snippetSupport": false, "insertReplaceSupport": false, "labelDetailsSupport": true,
+					"snippetSupport": true, "insertReplaceSupport": false, "labelDetailsSupport": true,
 					// Imports are fetched only for the suggestion that is accepted.
 					"resolveSupport": map[string]any{"properties": []string{"additionalTextEdits"}},
 				},

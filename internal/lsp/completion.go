@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"encoding/json"
-	"regexp"
 	"strings"
 )
 
@@ -69,6 +68,23 @@ func (it CompletionItem) Edit() (r Range, text string, ok bool) {
 	return r, it.plain(e.NewText), true
 }
 
+// Snippet returns the item's text with its tab stops.
+func (it CompletionItem) Snippet() (string, []SnippetStop) {
+	s := it.InsertText
+	if len(it.TextEdit) > 0 {
+		var e struct {
+			NewText string `json:"newText"`
+		}
+		if json.Unmarshal(it.TextEdit, &e) == nil {
+			s = e.NewText
+		}
+	}
+	if it.InsertTextFormat != 2 || s == "" {
+		return "", nil
+	}
+	return ParseSnippet(s)
+}
+
 // Text is the text to insert when the item has no text edit.
 func (it CompletionItem) Text() string {
 	if it.InsertText != "" {
@@ -100,22 +116,11 @@ func (it CompletionItem) plain(s string) string {
 	return s
 }
 
-var (
-	snipPlaceholder = regexp.MustCompile(`\$\{\d+:([^}]*)\}`)
-	snipChoice      = regexp.MustCompile(`\$\{\d+\|([^,|}]*)[^}]*\}`)
-	snipTab         = regexp.MustCompile(`\$\{\d+\}|\$\d+`)
-)
-
 // StripSnippet turns snippet syntax into plain text: placeholders keep
 // their default text, tab stops are removed.
 func StripSnippet(s string) string {
-	const dollar = "\x00"
-	s = strings.ReplaceAll(s, `\$`, dollar)
-	s = snipPlaceholder.ReplaceAllString(s, "$1")
-	s = snipChoice.ReplaceAllString(s, "$1")
-	s = snipTab.ReplaceAllString(s, "")
-	s = strings.ReplaceAll(s, `\}`, "}")
-	return strings.ReplaceAll(s, dollar, "$")
+	text, _ := ParseSnippet(s)
+	return text
 }
 
 // DecodeCompletion accepts CompletionItem[] | CompletionList | null.

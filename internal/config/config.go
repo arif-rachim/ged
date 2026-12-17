@@ -39,6 +39,9 @@ type Config struct {
 	// IgnoreDirs are skipped by project search and the symbol index.
 	IgnoreDirs []string          `toml:"ignore_dirs"`
 	Servers    map[string]Server `toml:"servers"`
+	// Templates are live templates: language id -> abbreviation -> text
+	// with $1, ${2:default} and $0. An empty text removes a built-in one.
+	Templates map[string]map[string]string `toml:"templates"`
 	// BackupDir overrides the crash-recovery directory.
 	BackupDir string `toml:"backup_dir"`
 	// PollInterval in ms for the mtime polling fallback (0 = default 2000).
