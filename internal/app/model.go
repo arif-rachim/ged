@@ -273,6 +273,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) kittyHint() {
+	if m.status != "" {
+		return // about something the user did already
+	}
 	m.setStatus("Terminal has no kitty keyboard protocol: use Alt fallbacks for Ctrl+Shift shortcuts (Alt+F, Alt+N, Alt+A...)")
 }
 
