@@ -51,6 +51,17 @@ func DecodeCodeActions(raw json.RawMessage) []CodeAction {
 	return out
 }
 
+// ClientEdit is the edit of a command that the editor must carry out: the
+// CSS server sends its repairs that way.
+func (c Command) ClientEdit() *WorkspaceEdit {
+	var uri string
+	var edits []TextEdit
+	if c.Command != "_css.applyCodeAction" || len(c.Arguments) != 3 || json.Unmarshal(c.Arguments[0], &uri) != nil || json.Unmarshal(c.Arguments[2], &edits) != nil {
+		return nil
+	}
+	return &WorkspaceEdit{Changes: map[string][]TextEdit{uri: edits}}
+}
+
 // CodeActions asks for what can be done at r. diags are the problems there,
 // as the server sent them.
 func (c *Client) CodeActions(ctx context.Context, uri string, r Range, diags []json.RawMessage) ([]CodeAction, error) {

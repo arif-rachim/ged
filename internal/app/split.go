@@ -169,6 +169,7 @@ func (m *Model) editorFrame(d *Document, v view.Viewport, w, h int, focused bool
 		top, last = min(top, l), max(last, l)
 	}
 	f.Marks = m.marksFor(d, top, last-top+1)
+	f.Notes = m.notes(d)
 	f.SideWidth = m.sideWidth(d)
 	f.Side = func(line int) string { return m.sideText(d, line) }
 	f.Block = d.blockMark()

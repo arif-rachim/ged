@@ -59,7 +59,8 @@ type Theme struct {
 	// Git: changed lines, and files in the tree.
 	GitAdded, GitModified, GitDeleted, GitNew Style
 
-	Sticky int // background of the lines that stay at the top
+	Note   Style // behind a line: how to repair it
+	Sticky int   // background of the lines that stay at the top
 
 	Text      Style
 	Syntax    map[highlight.Class]Style
@@ -127,6 +128,7 @@ var DefaultTheme = Theme{
 	Info:      Style{FG: 75, BG: -1},
 
 	Sticky:      236,
+	Note:        Style{FG: 222, BG: 236, Italic: true},
 	GitAdded:    Style{FG: 71, BG: -1},
 	GitModified: Style{FG: 68, BG: -1},
 	GitDeleted:  Style{FG: 167, BG: -1},

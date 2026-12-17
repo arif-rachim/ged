@@ -115,6 +115,8 @@ var DefaultBindings = [][2]string{
 	{"ctrl+shift+u", "undo-replace-in-files"},
 	{"alt+e", "show-diagnostics"},
 	{"alt+shift+e", "show-project-problems"},
+	{"alt+.", "next-problem"},
+	{"alt+,", "prev-problem"},
 	{"shift+f10", "rerun"},
 	{"alt+shift+r", "rerun"},
 	{"alt+shift+f10", "run"},

@@ -27,6 +27,8 @@ type lspActionsMsg struct {
 	version int
 	cursor  buffer.Pos
 	list    []serverAction
+	own     []ownFix
+	hint    int // the hint it is for; 0: the menu
 	err     error
 }
 
@@ -48,13 +50,25 @@ func (m *Model) showActions() {
 	if m.readOnlyGuard(d) {
 		return
 	}
+	m.requestActions(0)
+}
+
+// requestActions gathers what can be done: for the menu, or only to show
+// the best repair behind the line (hint is then not 0).
+func (m *Model) requestActions(hint int) {
+	d := m.doc()
+	problems := m.cursorProblems(d)
+	own, names := m.ownFixes(d, problems), m.nameRequest(d, problems)
 	var cs []*lsp.Client
 	for _, c := range m.clients(d) {
 		if c.Has("codeActionProvider") {
 			cs = append(cs, c)
 		}
 	}
-	if len(cs) == 0 {
+	if len(cs) == 0 && len(own) == 0 && names == nil {
+		if hint != 0 {
+			return
+		}
 		if m.needPrimary(d, "actions") != nil {
 			m.setStatus("The " + d.Lang.Name + " language server offers no actions")
 		}
@@ -96,7 +110,10 @@ func (m *Model) showActions() {
 	m.cmd(func() tea.Msg {
 		ctx, cancel := m.requestCtx()
 		defer cancel()
-		msg := lspActionsMsg{doc: d, version: version, cursor: cursor}
+		msg := lspActionsMsg{doc: d, version: version, cursor: cursor, own: own, hint: hint}
+		if names != nil {
+			msg.own = mergeFixes(names.find(m, u), own)
+		}
 		for _, q := range reqs {
 			as, err := q.c.CodeActions(ctx, u, q.r, q.diags)
 			if err != nil {
@@ -124,6 +141,9 @@ func opensBrowser(a lsp.CodeAction) bool {
 
 // actionGroup orders actions: fixes, then refactorings, then the rest.
 func actionGroup(a lsp.CodeAction) int {
+	if a.Kind == "" && repairRank(a.Title) < 2 {
+		return 0 // the CSS server names no kind
+	}
 	switch {
 	case a.IsPreferred || strings.HasPrefix(a.Kind, "quickfix"):
 		return 0
@@ -133,18 +153,36 @@ func actionGroup(a lsp.CodeAction) int {
 	return 2
 }
 
+// mergeFixes puts the fixes of a first, without saying anything twice, and
+// keeps the ones that only silence a problem last.
+func mergeFixes(a, b []ownFix) []ownFix {
+	var out, last []ownFix
+	seen := map[string]bool{}
+	// What the message itself suggests comes before guesses.
+	for _, f := range b {
+		if strings.HasPrefix(f.Title, "Change to '") {
+			seen[f.Title] = true
+			out = append(out, f)
+		}
+	}
+	for _, f := range append(a, b...) {
+		if seen[f.Title] {
+			continue
+		}
+		seen[f.Title] = true
+		if f.Last {
+			last = append(last, f)
+		} else {
+			out = append(out, f)
+		}
+	}
+	return append(out, last...)
+}
+
 func (m *Model) onActions(msg lspActionsMsg) {
 	d := m.doc()
-	if msg.doc != d || msg.version != d.Buf.Version() || msg.cursor != d.Buf.Cursor || m.prompt != nil || m.picker != nil || m.menu.open {
+	if msg.doc != d || msg.version != d.Buf.Version() {
 		return // the user moved on
-	}
-	if len(msg.list) == 0 {
-		if msg.err != nil {
-			m.setError("actions: " + msg.err.Error())
-		} else {
-			m.setStatus("No actions here")
-		}
-		return
 	}
 	sort.SliceStable(msg.list, func(i, j int) bool {
 		a, b := msg.list[i].a, msg.list[j].a
@@ -153,14 +191,84 @@ func (m *Model) onActions(msg lspActionsMsg) {
 		}
 		return a.IsPreferred && !b.IsPreferred
 	})
-	groups := make([][]menuItem, 3)
+	type entry struct {
+		rank int
+		item menuItem
+	}
+	groups := make([][]entry, 4) // repairs, refactorings, others, silence
+	seen := map[string]bool{}
+	add := func(g int, title string, run func()) {
+		title = strings.Join(strings.Fields(title), " ")
+		if k := strings.ToLower(title); !seen[k] {
+			seen[k] = true
+			groups[g] = append(groups[g], entry{repairRank(title), menuItem{label: shorten(title, 70), run: run}})
+		}
+	}
+	imports := false
+	for _, x := range msg.list {
+		imports = imports || actionGroup(x.a) == 0 && repairRank(x.a.Title) == 0
+	}
+	for _, f := range msg.own {
+		g := 0
+		if f.Last {
+			g = 3
+		}
+		if f.imp != nil && imports {
+			continue // the server's own are the same
+		}
+		add(g, f.Title, func() { m.runFix(d, f) })
+	}
 	for _, x := range msg.list {
 		g := actionGroup(x.a)
-		title := strings.Join(strings.Fields(x.a.Title), " ")
-		groups[g] = append(groups[g], menuItem{label: shorten(title, 70), run: func() { m.runAction(x) }})
+		if silences(x.a) {
+			g = 3
+		}
+		add(g, x.a.Title, func() { m.runAction(x) })
+	}
+	sort.SliceStable(groups[0], func(i, j int) bool { return groups[0][i].rank < groups[0][j].rank })
+	menu := make([][]menuItem, len(groups))
+	for g, es := range groups {
+		for _, e := range es {
+			menu[g] = append(menu[g], e.item)
+		}
+	}
+	if msg.hint != 0 {
+		if msg.hint == m.hint.seq {
+			m.hint.title = ""
+			if len(menu[0]) > 0 {
+				m.hint.title = menu[0][0].label
+			}
+		}
+		return
+	}
+	if msg.cursor != d.Buf.Cursor || m.prompt != nil || m.picker != nil || m.menu.open {
+		return // the user moved on
+	}
+	if len(msg.list) == 0 && len(msg.own) == 0 {
+		if msg.err != nil {
+			m.setError("actions: " + msg.err.Error())
+		} else {
+			m.setStatus("No actions here")
+		}
+		return
 	}
 	x, y := m.cursorCell()
-	m.openContextMenu(x, y, groups...)
+	m.openContextMenu(x, y, menu...)
+}
+
+// repairRank orders repairs: a missing import, then a misspelt name, then
+// the rest, and writing something new last.
+func repairRank(title string) int {
+	t := strings.ToLower(title)
+	switch {
+	case strings.HasPrefix(t, "import "), strings.HasPrefix(t, "add import"), strings.HasPrefix(t, "update import"):
+		return 0
+	case strings.HasPrefix(t, "change to "), strings.HasPrefix(t, "rename to "):
+		return 1
+	case strings.HasPrefix(t, "create "):
+		return 3
+	}
+	return 2
 }
 
 // cursorCell is where the text cursor is on screen.
@@ -190,6 +298,10 @@ func (m *Model) runAction(x serverAction) {
 		a, err := x.c.ResolveCodeAction(ctx, x.a)
 		msg := lspEditMsg{c: x.c, title: x.a.Title, edit: a.Edit, err: err, versions: versions}
 		if err != nil || a.Command == nil {
+			return msg
+		}
+		if e := a.Command.ClientEdit(); e != nil {
+			msg.edit = e
 			return msg
 		}
 		if a.Edit == nil {

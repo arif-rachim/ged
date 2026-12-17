@@ -16,6 +16,12 @@ func (m *Model) handleServiceMsg(msg tea.Msg) {
 		m.onFileRenamed(msg)
 	case projectDiagsMsg:
 		m.onProjectDiags(msg)
+	case hintTickMsg:
+		m.onHintTick(msg)
+	case checkTickMsg:
+		if msg.key == m.checked {
+			m.runCheck(msg.key.doc)
+		}
 	case runLinesMsg:
 		m.onRunLines(msg)
 	case runExitMsg:

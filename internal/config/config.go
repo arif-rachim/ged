@@ -57,6 +57,8 @@ type Config struct {
 	// eslint --fix first.
 	FormatOnSave bool `toml:"format_on_save"`
 	EslintOnSave bool `toml:"eslint_on_save"`
+	// FixHints shows the best repair of a problem behind its line.
+	FixHints bool `toml:"fix_hints"`
 	// StickyLines keeps the starts of the blocks around the first visible
 	// line at the top of the editor.
 	StickyLines bool `toml:"sticky_lines"`
@@ -76,6 +78,7 @@ func Default() *Config {
 		ProjectTree:   true,
 		InstallPrompt: true,
 		StickyLines:   true,
+		FixHints:      true,
 		IgnoreDirs:    append([]string(nil), DefaultIgnoreDirs...),
 		Keys:          map[string]string{},
 		Servers:       map[string]Server{},

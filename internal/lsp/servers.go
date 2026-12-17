@@ -28,6 +28,36 @@ type Spec struct {
 	Settings        map[string]any
 	InitOptions     any
 	VersionArgs     []string
+	// SharedDir is the server whose folder has the same npm package.
+	SharedDir string
+}
+
+// Installed is called when ged has installed or updated the server.
+func (s *Spec) Installed() {
+	if s.Name == "bash" {
+		s.useShellcheck()
+	}
+}
+
+// useShellcheck points the bash server to the ShellCheck that ged installed
+// with it, unless there is one on PATH.
+func (s *Spec) useShellcheck() {
+	if _, err := exec.LookPath("shellcheck"); err == nil {
+		return
+	}
+	if p := s.shellcheck(); p != "" {
+		s.Settings = map[string]any{"bashIde": map[string]any{"shellcheckPath": p}}
+	}
+}
+
+// shellcheck is the ShellCheck installed with the bash server, or "".
+func (s *Spec) shellcheck() string {
+	for _, dir := range s.installDirs() {
+		if p, err := exec.LookPath(filepath.Join(dir, "shellcheck")); err == nil {
+			return p
+		}
+	}
+	return ""
 }
 
 // DefaultSpecs are the built-in servers, keyed by the language's Server
@@ -66,6 +96,30 @@ var DefaultSpecs = map[string]*Spec{
 		InitOptions:     map[string]any{"provideFormatter": true},
 		Settings:        map[string]any{"json": map[string]any{"validate": map[string]any{"enable": true}}},
 	},
+	"css": {
+		Name:            "css",
+		Commands:        [][]string{{"vscode-css-language-server", "--stdio"}},
+		RootMarkers:     []string{".git"},
+		FileDirFallback: true,
+		Install:         "npm i -g vscode-langservers-extracted",
+		Packages:        Packages{Npm: []string{"vscode-langservers-extracted"}},
+		SharedDir:       "json",
+		InitOptions:     map[string]any{"provideFormatter": true},
+		Settings: map[string]any{
+			"css":  map[string]any{"validate": true},
+			"scss": map[string]any{"validate": true},
+		},
+	},
+	"html": {
+		Name:            "html",
+		Commands:        [][]string{{"vscode-html-language-server", "--stdio"}},
+		RootMarkers:     []string{".git"},
+		FileDirFallback: true,
+		Install:         "npm i -g vscode-langservers-extracted",
+		Packages:        Packages{Npm: []string{"vscode-langservers-extracted"}},
+		SharedDir:       "json",
+		InitOptions:     map[string]any{"provideFormatter": true, "embeddedLanguages": map[string]any{"css": true, "javascript": true}},
+	},
 	"yaml": {
 		Name:        "yaml",
 		Commands:    [][]string{{"yaml-language-server", "--stdio"}},
@@ -89,8 +143,8 @@ var DefaultSpecs = map[string]*Spec{
 		Name:        "bash",
 		Commands:    [][]string{{"bash-language-server", "start"}},
 		RootMarkers: []string{".git"},
-		Install:     "npm i -g bash-language-server  (diagnostics also need shellcheck)",
-		Packages:    Packages{Npm: []string{"bash-language-server"}},
+		Install:     "npm i -g bash-language-server  (problems also need shellcheck)",
+		Packages:    Packages{Npm: []string{"bash-language-server", "shellcheck"}},
 	},
 	"markdown": {
 		Name:        "markdown",
@@ -125,7 +179,12 @@ func Specs(cfg *config.Config) map[string]*Spec {
 	out := map[string]*Spec{}
 	for k, s := range DefaultSpecs {
 		cp := *s
-		cp.Dir = filepath.Join(config.DataDir(), "servers", k)
+		dir := k
+		if s.SharedDir != "" {
+			dir = s.SharedDir
+		}
+		cp.Dir = filepath.Join(config.DataDir(), "servers", dir)
+		cp.Installed()
 		out[k] = &cp
 	}
 	if cfg == nil {

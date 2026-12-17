@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -104,12 +105,18 @@ func (s *Spec) Needs() string {
 	return strings.Join(out, " or ")
 }
 
+var installLocks sync.Map // folder -> *sync.Mutex
+
 // InstallServer installs the latest version into Dir, or updates it.
 func (s *Spec) InstallServer(ctx context.Context) error {
 	args, env, ok := s.installCommand()
 	if !ok {
 		return errors.New("install it by hand: " + s.Install)
 	}
+	// Servers may share a folder.
+	lock, _ := installLocks.LoadOrStore(s.Dir, &sync.Mutex{})
+	lock.(*sync.Mutex).Lock()
+	defer lock.(*sync.Mutex).Unlock()
 	if err := os.MkdirAll(s.Dir, 0o755); err != nil {
 		return err
 	}
@@ -127,6 +134,16 @@ func (s *Spec) InstallServer(ctx context.Context) error {
 	}
 	if _, ok := s.resolveInstalled(); !ok {
 		return fmt.Errorf("%s finished, but %s is not there", args[0], s.Commands[0][0])
+	}
+	if s.Name == "bash" {
+		// ShellCheck fetches its program on first use: do that now, or the
+		// first script opened has no problems. Without it the server still
+		// works.
+		if sc := s.shellcheck(); sc != "" {
+			warm := exec.CommandContext(ctx, sc, "--version")
+			warm.Dir, warm.WaitDelay = s.Dir, 2*time.Second
+			_ = warm.Run()
+		}
 	}
 	return nil
 }
