@@ -25,13 +25,21 @@ type GutterMark struct {
 type Frame struct {
 	Buf       *buffer.Buffer
 	Top, Left int
-	Width     int // total width including gutter
-	Height    int
-	TabWidth  int
-	Spans     [][]highlight.Span
-	Marks     map[int][]Mark
-	Gutter    map[int]GutterMark
-	Changes   map[int]GutterMark // between the line numbers and the text
+	// Rows are the lines to draw when they do not simply follow Top; the
+	// first Sticky of them stay there while scrolling.
+	Rows   []int
+	Sticky int
+	// Folded reports lines that stand for the hidden ones after them.
+	Folded func(line int) bool
+	// Passive frames have no cursor and selection.
+	Passive  bool
+	Width    int // total width including gutter
+	Height   int
+	TabWidth int
+	Spans    [][]highlight.Span
+	Marks    map[int][]Mark
+	Gutter   map[int]GutterMark
+	Changes  map[int]GutterMark // between the line numbers and the text
 	// Side is a column of SideWidth cells left of everything else.
 	SideWidth int
 	Side      func(line int) string
@@ -100,12 +108,15 @@ func Render(f Frame) []string {
 		tw = 1
 	}
 	sel := f.Buf.Selection()
-	hasSel := f.Buf.HasSelection()
+	hasSel := f.Buf.HasSelection() && !f.Passive
 	out := make([]string, 0, f.Height)
 	var sb strings.Builder
 	for row := 0; row < f.Height; row++ {
 		sb.Reset()
 		ln := f.Top + row
+		if f.Rows != nil {
+			ln = f.Rows[row]
+		}
 		if f.SideWidth > 0 {
 			sb.WriteString(th.Gutter.SGR() + Fit(f.Side(ln), f.SideWidth) + Reset)
 		}
@@ -119,7 +130,7 @@ func Render(f Frame) []string {
 		}
 		// Gutter.
 		gs := th.Gutter
-		if ln == f.Buf.Cursor.Line {
+		if ln == f.Buf.Cursor.Line && !f.Passive {
 			gs = th.GutterCur
 		}
 		mark := " "
@@ -150,7 +161,25 @@ func Render(f Frame) []string {
 				bs, be = s, e
 			}
 		}
-		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, tw, f.TabWidth, spans, f.lineMarks(ln, th), f.Carets[ln], hasSel, sel, bs, be, th)
+		bg := -1
+		if row < f.Sticky {
+			bg = th.Sticky
+		}
+		lw, dots := tw, ""
+		if f.Folded != nil && f.Folded(ln) {
+			// Dots after the text for what is hidden.
+			used := VisualCol(f.Buf.Line(ln), f.Buf.LineLen(ln), f.TabWidth) - f.Left + 1
+			if dots = "⋯ "; tw > 2*len(dots) {
+				lw = max(1, min(used, tw-StringWidth(dots)))
+			} else {
+				dots = ""
+			}
+		}
+		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, lw, f.TabWidth, spans, f.lineMarks(ln, th), f.Carets[ln], hasSel, sel, bs, be, bg, th)
+		if dots != "" {
+			sb.WriteString(Reset + Style{FG: 250, BG: 238}.SGR() + dots + Reset)
+			sb.WriteString(strings.Repeat(" ", max(0, tw-lw-StringWidth(dots))))
+		}
 		sb.WriteString(Reset)
 		out = append(out, sb.String())
 	}
@@ -176,7 +205,7 @@ func (f *Frame) lineMarks(ln int, th *Theme) []Mark {
 	return marks
 }
 
-func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, carets []int, hasSel bool, sel buffer.Range, bs, be int, th *Theme) {
+func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, carets []int, hasSel bool, sel buffer.Range, bs, be, bg int, th *Theme) {
 	vc := 0  // visual column within the line
 	out := 0 // cells written
 	si := 0
@@ -204,6 +233,9 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 			if s, ok := th.Syntax[spans[si].Class]; ok {
 				st = s
 			}
+		}
+		if st.BG < 0 {
+			st.BG = bg
 		}
 		for _, m := range marks {
 			if i >= m.Start && i < m.End {
@@ -258,6 +290,9 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 	}
 	if out < width {
 		sb.WriteString(Reset)
+		if bg >= 0 {
+			sb.WriteString(Style{FG: -1, BG: bg}.SGR())
+		}
 		sb.WriteString(strings.Repeat(" ", width-out))
 	}
 }

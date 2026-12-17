@@ -208,6 +208,18 @@ All of these were run by the integration tests in this environment.
 - Status is read again after saves and file changes, and when `HEAD` or the
   index change (checked every 3 seconds).
 
+## Split, folding, sticky lines
+
+- The focused pane is the ordinary editor. Of the other one ged keeps the
+  file, scroll position and cursor, and draws it without a cursor. Tabs are
+  shared; there are at most two panes, side by side.
+- Folds and sticky lines follow the indentation, not a syntax tree.
+  `folding.go` has every conversion between screen rows and lines.
+- A fold opens when the cursor gets into it or its hidden text is edited.
+  Folds are not kept after closing the file.
+- Sticky lines (at most three) are off for plain text and Markdown, in small
+  windows, and with `sticky_lines = false`.
+
 ## Project tree
 
 - A left side panel (Alt+1, like WebStorm) spans from the tab bar to the

@@ -57,6 +57,9 @@ type Config struct {
 	// eslint --fix first.
 	FormatOnSave bool `toml:"format_on_save"`
 	EslintOnSave bool `toml:"eslint_on_save"`
+	// StickyLines keeps the starts of the blocks around the first visible
+	// line at the top of the editor.
+	StickyLines bool `toml:"sticky_lines"`
 	// InstallPrompt offers to install a missing language server.
 	InstallPrompt bool `toml:"install_prompt"`
 }
@@ -72,6 +75,7 @@ func Default() *Config {
 		MenuBar:       true,
 		ProjectTree:   true,
 		InstallPrompt: true,
+		StickyLines:   true,
 		IgnoreDirs:    append([]string(nil), DefaultIgnoreDirs...),
 		Keys:          map[string]string{},
 		Servers:       map[string]Server{},

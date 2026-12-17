@@ -28,7 +28,7 @@ var shortcutSections = []shortcutSection{
 		"select-left", "select-right", "select-up", "select-down", "select-word-left", "select-word-right",
 		"select-home", "select-end", "select-page-up", "select-page-down", "select-doc-start", "select-doc-end",
 		"extend-selection", "shrink-selection", "select-next-occurrence", "unselect-occurrence", "select-all-occurrences",
-		"add-caret-above", "add-caret-below", "goto-bracket"}},
+		"add-caret-above", "add-caret-below", "goto-bracket", "fold", "unfold", "fold-all", "unfold-all"}},
 	{"Search", []string{"find", "replace", "next-result", "prev-result", "find-in-files", "replace-in-files",
 		"undo-replace-in-files", "goto-line"}},
 	{"Navigation", []string{"search-everywhere", "goto-file", "goto-class", "goto-symbol", "file-structure",
@@ -37,7 +37,7 @@ var shortcutSections = []shortcutSection{
 		"parameter-info", "reformat", "fix-eslint",
 		"show-diagnostics", "show-project-problems", "show-todos", "install-servers", "restart-servers"}},
 	{"Git", []string{"git-commit", "git-log", "git-file-log", "git-blame", "git-diff", "show-change", "revert-change", "next-change", "prev-change"}},
-	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree"}},
+	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree", "switch-pane", "split-right", "unsplit"}},
 	{"Help", []string{"show-shortcuts", "show-menu"}},
 }
 

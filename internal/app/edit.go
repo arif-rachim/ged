@@ -564,17 +564,18 @@ func (m *Model) move(mo motion, extend bool) {
 		if d.WantCol < 0 {
 			d.WantCol = view.VisualCol(b.Line(cur.Line), cur.Col, d.Indent.TabWidth)
 		}
-		line := cur.Line + n
+		line := d.step(cur.Line, n)
 		switch {
-		case line < 0:
+		case d.folds.row(cur.Line)+n < 0:
 			p = buffer.Pos{}
 		case line >= b.LineCount():
-			p = b.End()
+			l := d.step(b.LineCount()-1, 0) // the end may be folded away
+			p = buffer.Pos{Line: l, Col: b.LineLen(l)}
 		default:
 			p = buffer.Pos{Line: line, Col: view.RuneColAt(b.Line(line), d.WantCol, d.Indent.TabWidth)}
 		}
 		if mo == mPageUp || mo == mPageDown {
-			d.View.Top = max(0, d.View.Top+n)
+			d.View.Top = min(d.step(d.View.Top, n), b.LineCount()-1)
 		}
 	}
 	if !vertical {

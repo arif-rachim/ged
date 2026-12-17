@@ -90,6 +90,8 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Local history, TODO and FIXME list | File and Code menus | |
 | Git: commit / list commits (more in the Git menu: changes, blame, file history) | Alt+0 / Alt+9 | |
 | Next / previous change since the last commit | Ctrl+Alt+Shift+Down / Up | click the bar beside the line |
+| Split editor, go to the other side / close the split | Alt+\ / Alt+Shift+\ | |
+| Fold / unfold block | Alt+- / Alt+= | click the arrow left of the line number |
 | Move line up / down | Alt+Shift+Up / Down | |
 | Extend / shrink selection (word, argument, call, block...) | Alt+Up / Alt+Down | |
 | Add a cursor at the next occurrence / remove the last | Alt+J / Alt+Shift+J | Ctrl+Alt+Shift+J: all |
@@ -164,6 +166,7 @@ hot_exit = false            # quit without asking; restore unsaved buffers next 
 mouse = true                # click, drag to select, wheel; false leaves the mouse to the terminal
 menu_bar = true             # menu bar on the top row (F10 still opens it when false)
 project_tree = true         # show the project tree at start-up
+sticky_lines = true         # keep the start of the current blocks at the top
 format_on_save = false      # reformat on Ctrl+S (never on autosave)
 eslint_on_save = false      # run eslint --fix on Ctrl+S
 install_prompt = true       # offer to install a missing language server

@@ -100,6 +100,7 @@ type Model struct {
 	bookmarks []bookmark
 	hadState  bool // the project had a state file
 	git       *gitState
+	split     splitState
 	fileUndo  func() error // takes back the last rename or delete
 	// tabHits are the tab bar cells of each tab, from the last render.
 	tabHits []tabHit
@@ -402,12 +403,12 @@ func (m *Model) afterUpdate() {
 	}
 	m.afterTreeUpdate()
 	d := m.doc()
-	fk := followKey{doc: d, cursor: d.Buf.Cursor, anchor: d.Buf.Anchor, version: d.Buf.Version(), h: m.editorHeight(), w: m.textWidth()}
-	if fk != m.followed {
-		line := d.Buf.Line(d.Buf.Cursor.Line)
-		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
-		d.View.Follow(d.Buf.Cursor.Line, vc, fk.h, fk.w)
-		m.followed = fk
+	if fk := m.followNow(); fk != m.followed {
+		m.follow(d, fk.h, fk.w)
+		m.followed = m.followNow()
+	}
+	if o := m.split.other.doc; m.split.on && o != d {
+		m.scheduleHighlight(o)
 	}
 	m.scheduleHighlight(d)
 	m.updateOccurrences()
@@ -415,6 +416,11 @@ func (m *Model) afterUpdate() {
 	m.updateGit()
 	m.askInstall()
 	m.afterEdit()
+}
+
+func (m *Model) followNow() followKey {
+	d := m.doc()
+	return followKey{doc: d, cursor: d.Buf.Cursor, anchor: d.Buf.Anchor, version: d.Buf.Version(), h: m.editorHeight(), w: m.textWidth()}
 }
 
 // ---- layout ----------------------------------------------------------------
@@ -446,7 +452,7 @@ func (m *Model) editorHeight() int {
 }
 
 func (m *Model) textWidth() int {
-	return m.mainWidth() - m.gutterWidth(m.doc())
+	return m.paneWidth() - m.gutterWidth(m.doc())
 }
 
 // View implements tea.Model.
@@ -496,21 +502,14 @@ func (m *Model) render() ([]string, int, int) {
 	}
 	edTop := len(lines)
 	eh := m.editorHeight()
-	ranges, carets := d.caretMarks()
-	lines = append(lines, view.Render(view.Frame{
-		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: mw, Height: eh,
-		TabWidth: d.Indent.TabWidth, Spans: d.spans, Marks: m.marksFor(d, d.View.Top, eh),
-		Gutter: m.gutterFor(d), Changes: m.changeMarks(d),
-		SideWidth: m.sideWidth(d), Side: func(line int) string { return m.sideText(d, line) },
-		Block: d.blockMark(), Ranges: ranges, Carets: carets, Theme: th,
-	})...)
+	lines = append(lines, m.renderEditor(eh)...)
 	cx, cy := -1, -1
 	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {
 		line := d.Buf.Line(d.Buf.Cursor.Line)
 		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
-		cx = m.gutterWidth(d) + vc - d.View.Left
-		cy = edTop + d.Buf.Cursor.Line - d.View.Top
-		if cy < edTop || cy >= edTop+eh {
+		cx = m.editorX() - m.treeWidth() + m.gutterWidth(d) + vc - d.View.Left
+		cy = edTop + d.folds.row(d.Buf.Cursor.Line) - d.folds.row(d.View.Top)
+		if cy < edTop+len(m.sticky(d, d.View.Top, eh)) || cy >= edTop+eh {
 			cx, cy = -1, -1
 		}
 	}
@@ -667,14 +666,11 @@ func (m *Model) openAt(path string, line, col int, record bool) *Document {
 
 func (m *Model) centerCursor(d *Document) {
 	h := m.editorHeight()
-	d.View.Top = d.Buf.Cursor.Line - h/3
+	d.folds.reveal(d.Buf.Cursor.Line)
+	top := d.folds.row(d.Buf.Cursor.Line) - h/3
 	// Don't scroll past the end when the whole tail fits on screen.
-	if last := d.Buf.LineCount() - h; d.View.Top > last {
-		d.View.Top = last
-	}
-	if d.View.Top < 0 {
-		d.View.Top = 0
-	}
+	top = min(top, d.folds.row(d.Buf.LineCount()-1)+1-h)
+	d.View.Top = d.folds.line(max(0, top))
 }
 
 // goToTab is switchTo for a tab the user chose: navigate back returns.

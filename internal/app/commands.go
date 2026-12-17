@@ -16,6 +16,13 @@ func (m *Model) registerCommands() {
 
 	// File and app.
 	r.Register("new-file", "New file", do(m.newFile))
+	r.Register("split-right", "Split editor", do(m.splitRight))
+	r.Register("unsplit", "Close split", do(m.unsplit))
+	r.Register("switch-pane", "Split, or go to the other side", do(m.switchPane))
+	r.Register("fold", "Fold block", do(func() { m.foldLine(m.doc().Buf.Cursor.Line) }))
+	r.Register("unfold", "Unfold block", do(func() { m.unfoldLine(m.doc().Buf.Cursor.Line) }))
+	r.Register("fold-all", "Fold all", do(m.foldAll))
+	r.Register("unfold-all", "Unfold all", do(func() { m.doc().folds.set(nil) }))
 	r.Register("git-commit", "Commit", do(m.commitDialog))
 	r.Register("git-diff", "Show changes in this file", do(m.gitDiffFile))
 	r.Register("git-log", "Commits", do(func() { m.gitLog(false) }))

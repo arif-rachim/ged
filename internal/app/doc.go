@@ -39,6 +39,9 @@ type Document struct {
 	bracket    bracketState
 	selSteps   []selStep // for shrinking the selection again
 	blame      *blameState
+	folds      foldState
+
+	stickyLines stickyState // cache of sticky()
 
 	// Disk is what we believe is on disk (set on load and save).
 	Disk fileio.Fingerprint
