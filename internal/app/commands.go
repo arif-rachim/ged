@@ -16,6 +16,14 @@ func (m *Model) registerCommands() {
 
 	// File and app.
 	r.Register("new-file", "New file", do(m.newFile))
+	r.Register("rename-file", "Rename or move file", do(func() { m.renameFilePrompt(m.targetPath()) }))
+	r.Register("delete-file", "Delete file", do(func() { m.deleteFileAsk(m.targetPath()) }))
+	r.Register("undo-file-operation", "Undo rename or delete of a file", do(m.undoFileOperation))
+	r.Register("local-history", "Local history", do(m.showHistory))
+	r.Register("toggle-bookmark", "Set or remove bookmark", do(m.toggleBookmark))
+	r.Register("show-bookmarks", "Bookmarks", do(m.showBookmarks))
+	r.Register("show-project-problems", "Show problems in project", do(m.showProjectProblems))
+	r.Register("show-todos", "Show TODO and FIXME", do(m.showTodos))
 	r.Register("save", "Save", m.saveActive)
 	r.Register("save-all", "Save all", do(m.saveAll))
 	r.Register("quit", "Quit", do(m.requestQuit))
@@ -25,7 +33,7 @@ func (m *Model) registerCommands() {
 	r.Register("prev-tab", "Previous tab", do(func() { m.nextTab(-1) }))
 	r.Register("move-tab-left", "Move tab left", do(func() { m.moveTab(-1) }))
 	r.Register("move-tab-right", "Move tab right", do(func() { m.moveTab(1) }))
-	r.Register("switch-tab", "Switch to open tab", do(m.switchTabPicker))
+	r.Register("switch-tab", "Recent files and open tabs", do(m.switchTabPicker))
 	r.Register("reload-from-disk", "Reload file from disk", do(m.reloadActive))
 
 	// Editing.

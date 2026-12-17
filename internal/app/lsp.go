@@ -466,10 +466,12 @@ func (m *Model) docDiags(d *Document) []diagLine {
 
 func (m *Model) gutterFor(d *Document) map[int]view.GutterMark {
 	ds := m.docDiags(d)
-	if len(ds) == 0 {
-		return nil
-	}
 	out := map[int]view.GutterMark{}
+	for _, b := range m.bookmarks {
+		if b.Path == d.Abs {
+			out[b.Line] = view.GutterMark{Char: '⚑', Style: m.theme.Info}
+		}
+	}
 	for _, dg := range ds {
 		if g, ok := out[dg.line]; ok && g.Char == '●' {
 			continue // an error already marks the line

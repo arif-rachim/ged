@@ -114,6 +114,11 @@ var DefaultBindings = [][2]string{
 	{"ctrl+k", "hover"},
 	{"ctrl+shift+u", "undo-replace-in-files"},
 	{"alt+e", "show-diagnostics"},
+	{"alt+shift+e", "show-project-problems"},
+	{"f11", "toggle-bookmark"},
+	{"alt+shift+b", "toggle-bookmark"},
+	{"shift+f11", "show-bookmarks"},
+	{"alt+shift+k", "show-bookmarks"},
 
 	// Tool windows
 	{"alt+1", "toggle-project-tree"},

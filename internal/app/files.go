@@ -62,6 +62,7 @@ func (m *Model) shutdown() {
 	}
 	m.stopLSP()
 	m.stopIndexer()
+	m.saveProjectState()
 }
 
 // onDocOpened wires a newly opened document to the services.
@@ -90,6 +91,7 @@ func (m *Model) onBufferChange(d *Document, c buffer.Change) {
 	m.files.edited = true
 	d.caretState.shift(c)
 	d.snippet.shift(c)
+	m.shiftBookmarks(d, c)
 	m.lspOnChange(d, c)
 }
 
@@ -122,6 +124,7 @@ func (m *Model) saveDoc(d *Document, auto bool) error {
 
 func (m *Model) writeDoc(d *Document) error {
 	data := []byte(d.Buf.DiskText())
+	m.keepVersion(d.Abs, data)
 	if err := fileio.Write(d.Abs, data); err != nil {
 		return err
 	}

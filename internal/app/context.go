@@ -159,7 +159,8 @@ func (m *Model) tabContext(mo tea.Mouse) {
 	}
 	var paths []menuItem
 	if !d.Untitled() {
-		paths = append(m.revealItem(d), m.pathItems(d.Abs)...)
+		paths = append(m.revealItem(d), m.cmdItem("rename-file", ""), m.cmdItem("local-history", ""))
+		paths = append(paths, m.pathItems(d.Abs)...)
 	}
 	m.openContextMenu(mo.X, mo.Y, file, closing, move, paths)
 }
@@ -172,7 +173,7 @@ func (m *Model) treeContext(mo tea.Mouse) {
 	if row < 0 || i >= len(t.rows) {
 		// The title or the empty part: the project itself.
 		m.openContextMenu(mo.X, mo.Y,
-			append([]menuItem{{label: "New file", run: func() { m.newFileIn(m.root) }}}, m.folderSearchItems(m.root)...),
+			append([]menuItem{{label: "New file", run: func() { m.newFileIn(m.root) }}, {label: "New folder", run: func() { m.newFolderIn(m.root) }}}, m.folderSearchItems(m.root)...),
 			m.revealItem(m.doc()),
 			[]menuItem{{label: "Hide project tree", run: func() { t.open, t.focused = false, false }}})
 		return
@@ -194,7 +195,7 @@ func (m *Model) treeContext(mo tea.Mouse) {
 		}
 		m.openContextMenu(mo.X, mo.Y, first,
 			[]menuItem{{label: "New file in this folder", run: func() { m.newFileIn(filepath.Dir(r.path)) }}},
-			m.pathItems(r.path))
+			m.fileItems(r.path), m.pathItems(r.path))
 		return
 	}
 	label := "Expand"
@@ -203,8 +204,8 @@ func (m *Model) treeContext(mo tea.Mouse) {
 	}
 	m.openContextMenu(mo.X, mo.Y,
 		[]menuItem{{label: label, key: "Enter", run: func() { m.toggleFolder(r.path) }}},
-		append([]menuItem{{label: "New file in this folder", run: func() { m.newFileIn(r.path) }}}, m.folderSearchItems(r.path)...),
-		m.pathItems(r.path))
+		append([]menuItem{{label: "New file in this folder", run: func() { m.newFileIn(r.path) }}, {label: "New folder", run: func() { m.newFolderIn(r.path) }}}, m.folderSearchItems(r.path)...),
+		m.fileItems(r.path), m.pathItems(r.path))
 }
 
 // panelContext is the menu of row i of the results panel (-1: its title).
@@ -230,7 +231,11 @@ func (m *Model) panelContext(mo tea.Mouse, i int) {
 		}
 	}
 	if p.apply != nil {
-		apply = append(apply, menuItem{label: "Apply all replacements", key: "Alt+Enter", run: p.apply})
+		label := p.applyLabel
+		if label == "" {
+			label = "Apply all replacements"
+		}
+		apply = append(apply, menuItem{label: label, key: "Alt+Enter", run: p.apply})
 	}
 	m.openContextMenu(mo.X, mo.Y, row, apply, []menuItem{{label: "Close panel", run: func() {
 		m.panel = nil
@@ -244,6 +249,14 @@ func (m *Model) revealItem(d *Document) []menuItem {
 		return nil
 	}
 	return []menuItem{m.cmdItem("reveal-in-project-tree", "")}
+}
+
+// fileItems change a file or folder of the tree.
+func (m *Model) fileItems(path string) []menuItem {
+	return []menuItem{
+		{label: "Rename or move", key: "F2", run: func() { m.renameFilePrompt(path) }},
+		{label: "Delete", key: "Delete", run: func() { m.deleteFileAsk(path) }},
+	}
 }
 
 func (m *Model) pathItems(abs string) []menuItem {

@@ -180,6 +180,21 @@ All of these were run by the integration tests in this environment.
   expands a template, then goes to the next place, then indents. A number
   used twice is only visited once (no mirrored editing).
 
+## File operations, history, project lists
+
+- Renaming asks the language servers for import changes first
+  (`workspace/willRenameFiles`; tsgo and basedpyright answer, gopls does
+  not), applies them, then moves. Open tabs, bookmarks and recent files
+  follow.
+- Deleted files go to `trash` in the state folder for 30 days. Only the last
+  rename or delete can be undone from ged; import edits have their own undo.
+- Local history keeps up to 100 versions per file for 30 days, also in the
+  state folder. Saves less than a minute apart become one version. Files
+  over 2 MiB are skipped.
+- Project problems: servers that push diagnostics (gopls) already sent them;
+  servers that answer on request (tsgo) are asked for up to 2000 files.
+  basedpyright only reports opened files unless its own settings say more.
+
 ## Project tree
 
 - A left side panel (Alt+1, like WebStorm) spans from the tab bar to the

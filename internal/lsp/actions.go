@@ -204,3 +204,31 @@ func (c *Client) Diagnostics(ctx context.Context, uri string) (list []Diagnostic
 	err = c.conn.Call(ctx, "textDocument/diagnostic", map[string]any{"textDocument": map[string]any{"uri": uri}}, &rep)
 	return rep.Items, rep.Kind != "unchanged", err
 }
+
+// UpdatesImports reports whether the server wants to know about renames
+// before they happen.
+func (c *Client) UpdatesImports() bool {
+	var p struct {
+		FileOperations struct {
+			WillRename json.RawMessage `json:"willRename"`
+		} `json:"fileOperations"`
+	}
+	_ = json.Unmarshal(c.caps["workspace"], &p)
+	s := string(p.FileOperations.WillRename)
+	return s != "" && s != "null"
+}
+
+// WillRenameFiles returns the edits (mostly imports) that go with renaming
+// files; pairs are old and new paths.
+func (c *Client) WillRenameFiles(ctx context.Context, pairs [][2]string) (WorkspaceEdit, error) {
+	var files []map[string]string
+	for _, p := range pairs {
+		files = append(files, map[string]string{"oldUri": PathToURI(p[0]), "newUri": PathToURI(p[1])})
+	}
+	var we WorkspaceEdit
+	if len(files) == 0 {
+		return we, nil
+	}
+	err := c.conn.Call(ctx, "workspace/willRenameFiles", map[string]any{"files": files}, &we)
+	return we, err
+}
