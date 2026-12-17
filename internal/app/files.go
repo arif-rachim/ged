@@ -104,7 +104,7 @@ func (m *Model) saveDoc(d *Document, auto bool) error {
 		return nil
 	}
 	if d.Conflict && !auto {
-		m.ask("File changed on disk since you kept your version. Overwrite it? [y/n]", map[string]func(){
+		m.ask("File changed on disk since you kept your version. Overwrite it? [Y]es  [N]o", map[string]func(){
 			"y": func() {
 				d.Conflict = false
 				if err := m.writeDoc(d); err != nil {

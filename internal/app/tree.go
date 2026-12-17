@@ -19,6 +19,13 @@ type treeRow struct {
 	depth int
 }
 
+// Buttons at the right of the tree's title, like in WebStorm: create a file
+// in the selected folder, and select the opened file (the target icon).
+const (
+	treeNew    = " + "
+	treeTarget = " ◉ "
+)
+
 // treeState is the project tree side panel (WebStorm's Alt+1). Folders
 // are read lazily, with the same ignore rules as project search.
 type treeState struct {
@@ -113,6 +120,17 @@ func (m *Model) toggleProjectTree() {
 	}
 }
 
+// toggleFolder opens or closes a folder of the tree.
+func (m *Model) toggleFolder(path string) {
+	t := m.tree
+	if t.expanded[path] {
+		delete(t.expanded, path)
+	} else {
+		t.expanded[path] = true
+	}
+	m.rebuildTree()
+}
+
 func (m *Model) focusTree() {
 	t := m.tree
 	t.focused = true
@@ -134,13 +152,20 @@ func (m *Model) revealInTree(focus bool) {
 		m.focusTree()
 	}
 	d := m.doc()
+	notFound := func() {
+		if focus {
+			m.setStatus(d.Name() + " is not in the project tree")
+		}
+	}
 	if d.Untitled() {
 		m.rebuildTree()
+		notFound()
 		return
 	}
 	rel, err := filepath.Rel(m.root, d.Abs)
 	if err != nil || strings.HasPrefix(rel, "..") {
 		m.rebuildTree()
+		notFound()
 		return
 	}
 	for dir := filepath.Dir(d.Abs); len(dir) >= len(m.root); dir = filepath.Dir(dir) {
@@ -153,9 +178,10 @@ func (m *Model) revealInTree(focus bool) {
 	for i, r := range t.rows {
 		if r.path == d.Abs {
 			t.sel = i
-			break
+			return
 		}
 	}
+	notFound() // an ignored file
 }
 
 func (m *Model) treeKey(msg tea.KeyPressMsg) bool {
@@ -225,12 +251,7 @@ func (m *Model) treeKey(msg tea.KeyPressMsg) bool {
 			return true
 		}
 		if row.dir {
-			if t.expanded[row.path] {
-				delete(t.expanded, row.path)
-			} else {
-				t.expanded[row.path] = true
-			}
-			m.rebuildTree()
+			m.toggleFolder(row.path)
 			return true
 		}
 		path := row.path
@@ -283,7 +304,10 @@ func (m *Model) renderTree(height int) []string {
 	if t.focused {
 		hs = th.TabActive
 	}
-	out = append(out, hs.SGR()+view.Fit(" Project: "+filepath.Base(m.root), cw)+view.Reset+sep)
+	buttons := treeNew + treeTarget
+	bw := min(view.StringWidth(buttons), cw)
+	title := view.Fit(" Project: "+filepath.Base(m.root), cw-bw) + view.Fit(buttons, bw)
+	out = append(out, hs.SGR()+title+view.Reset+sep)
 	lh := height - 1
 	if t.sel < t.top {
 		t.top = t.sel

@@ -73,7 +73,7 @@ func (ix *Index) Build(progress func(done, total int), dirs func(string)) {
 	cache := ix.loadCache()
 	var all []string
 	seenDir := map[string]bool{}
-	_ = walk.Walk(ix.Root, ix.IgnoreDirs, func(p string) error {
+	_ = walk.WalkOpenable(ix.Root, ix.IgnoreDirs, func(p string) error {
 		all = append(all, p)
 		if d := filepath.Dir(p); dirs != nil && !seenDir[d] {
 			seenDir[d] = true

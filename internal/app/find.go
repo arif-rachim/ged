@@ -258,15 +258,16 @@ func (m *Model) openFind(replace bool) {
 	}
 	f.active = true
 	m.recordJump()
-	in := ui.Input{Prompt: "Find: "}
+	in, enter := ui.Input{Prompt: "Find: "}, "next"
 	if replace {
-		in.Prompt = "Replace: "
+		in.Prompt, enter = "Replace: ", "replace with…"
 	}
 	in.Set(f.query)
 	m.refreshMatches()
 	m.openPrompt(&prompt{
-		input: in,
-		info:  m.findInfo,
+		input:      in,
+		keepCursor: true,
+		info:       func() string { return m.findInfo() + "  Enter=" + enter + "  Up/Down=other matches" },
 		onChange: func(s string) {
 			f.query = s
 			m.refreshMatches()
@@ -310,7 +311,8 @@ func (m *Model) openReplaceWith() {
 	in.Set(f.repl)
 	m.selectMatch(m.find.origin(m), 1, true)
 	m.openPrompt(&prompt{
-		input: in,
+		input:      in,
+		keepCursor: true,
 		info: func() string {
 			return m.findInfo() + "  Enter=replace  Alt+A=all  F3=skip"
 		},
@@ -433,17 +435,19 @@ func (m *Model) stepResult(dir int) {
 	}
 }
 
-// marksFor returns search-match highlights for the visible lines.
+// marksFor returns the highlights for the visible lines: uses of the symbol
+// at the cursor, and search matches on top.
 func (m *Model) marksFor(d *Document, top, h int) map[int][]view.Mark {
+	out := map[int][]view.Mark{}
+	m.occurrenceMarks(d, top, h, out)
 	f := &m.find
 	if !f.active || f.query == "" {
-		return nil
+		return out
 	}
 	m.ensureMatches()
 	if f.doc != d {
-		return nil
+		return out
 	}
-	out := map[int][]view.Mark{}
 	for i, r := range f.matches {
 		if r.End.Line < top || r.Start.Line >= top+h {
 			continue

@@ -41,12 +41,14 @@ var (
 	CSS        = &Language{ID: "css", Name: "CSS", LSPID: "css", Lexer: "css", TabWidth: 2}
 	SCSS       = &Language{ID: "scss", Name: "SCSS", LSPID: "scss", Lexer: "scss", TabWidth: 2}
 	HTML       = &Language{ID: "html", Name: "HTML", LSPID: "html", Lexer: "html", TabWidth: 2}
+	XML        = &Language{ID: "xml", Name: "XML", LSPID: "xml", Lexer: "xml", TabWidth: 2}
+	Env        = &Language{ID: "dotenv", Name: "Env", LSPID: "dotenv", Lexer: "ini", TabWidth: 2}
 	Makefile   = &Language{ID: "makefile", Name: "Makefile", LSPID: "makefile", Lexer: "makefile", TabWidth: 4, UseTabs: true}
 	Text       = &Language{ID: "text", Name: "Text", LSPID: "plaintext", Lexer: "plaintext", TabWidth: 4}
 )
 
 // All lists every language, for config lookups.
-var All = []*Language{JavaScript, JSX, TypeScript, TSX, JSON, JSONC, Python, YAML, Go, GoMod, GoSum, Bash, Markdown, CSS, SCSS, HTML, Makefile, Text}
+var All = []*Language{JavaScript, JSX, TypeScript, TSX, JSON, JSONC, Python, YAML, Go, GoMod, GoSum, Bash, Markdown, CSS, SCSS, HTML, XML, Env, Makefile, Text}
 
 var byExt = map[string]*Language{
 	".js": JavaScript, ".mjs": JavaScript, ".cjs": JavaScript, ".jsx": JSX,
@@ -59,13 +61,15 @@ var byExt = map[string]*Language{
 	".md": Markdown, ".markdown": Markdown,
 	".css": CSS, ".scss": SCSS, ".pcss": CSS,
 	".html": HTML, ".htm": HTML,
-	".mk": Makefile,
+	".xml": XML, ".xsd": XML, ".xsl": XML, ".xslt": XML, ".svg": XML,
+	".env": Env,
+	".mk":  Makefile,
 }
 
 var byName = map[string]*Language{
 	"tsconfig.json": JSONC, "jsconfig.json": JSONC, ".eslintrc": JSON,
 	"go.mod": GoMod, "go.sum": GoSum, "go.work": GoMod,
-	".bashrc": Bash, ".profile": Bash, ".bash_profile": Bash, ".zshrc": Bash,
+	".bashrc": Bash, ".profile": Bash, ".bash_profile": Bash, ".zshrc": Bash, ".envrc": Bash,
 	"Makefile": Makefile, "makefile": Makefile, "GNUmakefile": Makefile,
 }
 
@@ -78,6 +82,9 @@ func Detect(path, firstLine string) *Language {
 	}
 	if l, ok := byExt[strings.ToLower(filepath.Ext(base))]; ok {
 		return l
+	}
+	if strings.HasPrefix(base, ".env.") { // .env.local, .env.example
+		return Env
 	}
 	if strings.HasPrefix(firstLine, "#!") {
 		sb := firstLine[2:]

@@ -88,7 +88,10 @@ func TestFindInFilesAndOpen(t *testing.T) {
 	}, "src/b.ts")
 	h.key('f', tea.ModAlt)
 	h.typeText("getUser")
-	h.enter()
+	if h.m.picker == nil || h.m.picker.status != "3 matches in 2 files" {
+		t.Fatal("no live results")
+	}
+	h.key(tea.KeyEnter, tea.ModAlt)
 	if h.m.panel == nil {
 		t.Fatal("no results panel")
 	}

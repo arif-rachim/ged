@@ -17,6 +17,13 @@ func TestDetect(t *testing.T) {
 		{".bashrc", "", Bash},
 		{"README.md", "", Markdown},
 		{"ci.YML", "", YAML},
+		{"pom.xml", "", XML},
+		{"logo.svg", "", XML},
+		{".env", "", Env},
+		{"a/.env.local", "", Env},
+		{"prod.env", "", Env},
+		{".envrc", "", Bash},
+		{".environment", "", Text},
 		{"x.unknown", "", Text},
 	}
 	for _, c := range cases {

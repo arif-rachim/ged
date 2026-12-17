@@ -11,9 +11,10 @@ import (
 
 // Mouse support: click to place the cursor, drag to select, double click
 // selects a word, triple click a line, Shift+click extends the selection,
-// Ctrl+click goes to the definition, a click in the gutter selects the
+// Ctrl+click goes to the definition, Ctrl+drag or Alt+drag selects a block, a click in the gutter selects the
 // line, the wheel scrolls (Shift+wheel sideways). Tabs, the project tree,
-// the results panel and pickers react to clicks and the wheel too.
+// the results panel, menus and pickers react to clicks and the wheel too. A
+// right click opens a context menu (context.go).
 
 const (
 	doubleClickTime = 400 * time.Millisecond
@@ -26,6 +27,7 @@ const (
 	dragChar dragUnit = iota
 	dragWord
 	dragLine
+	dragBlock // a rectangle
 )
 
 type mouseState struct {
@@ -33,6 +35,11 @@ type mouseState struct {
 	unit     dragUnit
 	// origin is the word or line the drag started on (word/line drags).
 	origin buffer.Range
+
+	// blockLine and blockCol are where a block drag started. definition is
+	// set for Ctrl: without any movement it was a Ctrl+click.
+	blockLine, blockCol int
+	moved, definition   bool
 
 	lastAt     time.Time
 	lastX      int
@@ -54,17 +61,23 @@ type region int
 
 const (
 	regNone region = iota
+	regMenu
 	regTabs
 	regEditor
 	regPanelTitle
 	regPanel
-	regPrompt
 	regStatus
 )
 
 // regionAt returns which part of the screen row y belongs to and the row
 // within that part.
 func (m *Model) regionAt(y int) (region, int) {
+	if mh := m.menuHeight(); mh > 0 {
+		if y == 0 {
+			return regMenu, 0
+		}
+		y -= mh
+	}
 	if y == 0 {
 		return regTabs, 0
 	}
@@ -85,12 +98,6 @@ func (m *Model) regionAt(y int) (region, int) {
 			return regPanel, y - 1
 		}
 		y -= ph
-	}
-	if m.prompt != nil {
-		if y == 0 {
-			return regPrompt, 0
-		}
-		y--
 	}
 	if y == 0 {
 		return regStatus, 0
@@ -114,6 +121,9 @@ func (m *Model) handleMouse(msg tea.MouseMsg) {
 			m.mouseDrag(mo)
 			m.mouse.dragging = false
 			m.doc().Buf.Checkpoint()
+			if m.mouse.unit == dragBlock && !m.mouse.moved && m.mouse.definition {
+				m.runCommand("goto-definition")
+			}
 		}
 	}
 }
@@ -132,6 +142,9 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 	}
 	if mo.Mod&tea.ModShift != 0 {
 		dx, dy = dy, 0
+	}
+	if m.menu.open {
+		return
 	}
 	if p := m.picker; p != nil {
 		p.list.Move(dy)
@@ -173,6 +186,18 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 	n := m.countClick(mo)
 	if p := m.picker; p != nil {
 		m.pickerClick(p, mo)
+		return
+	}
+	if m.prompt != nil && !m.menu.open {
+		m.promptClick(m.prompt, mo)
+		return
+	}
+	if m.menuClick(mo) {
+		return
+	}
+	if mo.Button == tea.MouseRight {
+		m.mouse.clickCount = 0
+		m.contextClick(mo)
 		return
 	}
 	if m.inTree(mo) {
@@ -288,6 +313,7 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 	p, gutter := m.posAt(mo.X, row)
 	b.Checkpoint()
 	d.WantCol = -1
+	d.block = nil
 	ms := &m.mouse
 	ms.dragging = true
 	switch {
@@ -302,10 +328,11 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 	case mo.Mod&tea.ModShift != 0:
 		ms.unit = dragChar
 		b.SetCursor(p, true)
-	case mo.Mod&(tea.ModCtrl|tea.ModSuper) != 0:
-		ms.dragging = false
+	case mo.Mod&(tea.ModCtrl|tea.ModSuper|tea.ModAlt) != 0:
+		ms.unit = dragBlock
+		ms.blockLine, ms.blockCol = m.blockCell(mo.X, row)
+		ms.moved, ms.definition = false, mo.Mod&tea.ModAlt == 0
 		b.SetCursor(p, false)
-		m.runCommand("goto-definition")
 	case n == 2:
 		ms.unit = dragWord
 		ms.origin = b.WordAt(p)
@@ -337,7 +364,12 @@ func (m *Model) mouseDrag(mo tea.Mouse) {
 		return
 	}
 	// Rows above or below the text area scroll by selecting past the edge.
-	p, _ := m.posAt(mo.X-m.treeWidth(), mo.Y-1-m.bannerHeight())
+	x, row := mo.X-m.treeWidth(), mo.Y-m.menuHeight()-1-m.bannerHeight()
+	if m.mouse.unit == dragBlock {
+		m.blockDrag(x, row)
+		return
+	}
+	p, _ := m.posAt(x, row)
 	m.extendTo(p)
 }
 
@@ -367,35 +399,46 @@ func (m *Model) extendTo(p buffer.Pos) {
 }
 
 // inTree reports whether a mouse event is over the project tree side
-// panel, which spans from below the tab bar to above the prompt.
+// panel, which spans from below the tab bar to above the status bar.
 func (m *Model) inTree(mo tea.Mouse) bool {
 	tw := m.treeWidth()
-	bottom := 1 + m.bannerHeight() + m.editorHeight() + m.panelHeight()
-	return tw > 0 && mo.X < tw && mo.Y >= 1 && mo.Y < bottom
+	top := m.menuHeight() + 1
+	bottom := top + m.bannerHeight() + m.editorHeight() + m.panelHeight()
+	return tw > 0 && mo.X < tw && mo.Y >= top && mo.Y < bottom
 }
 
 // treeClick: a click selects a row and focuses the tree; a click on a
-// folder opens or closes it; a double click on a file opens it.
+// folder opens or closes it; a double click on a file opens it; the
+// buttons in the title create a file and select the opened file.
 func (m *Model) treeClick(mo tea.Mouse, n int) {
 	if mo.Button != tea.MouseLeft {
 		return
 	}
 	t := m.tree
 	m.focusTree()
-	i := t.top + mo.Y - 2 // row 1 is the tree's title
-	if mo.Y < 2 || i < 0 || i >= len(t.rows) {
+	row := mo.Y - m.menuHeight() - 2 // below the tab bar and the tree's title
+	if row == -1 {
+		target := m.treeWidth() - 1 - view.StringWidth(treeTarget)
+		switch {
+		case mo.X >= target+view.StringWidth(treeTarget): // separator
+		case mo.X >= target:
+			m.mouse.clickCount = 0
+			m.runCommand("reveal-in-project-tree")
+		case mo.X >= target-view.StringWidth(treeNew):
+			m.mouse.clickCount = 0
+			m.runCommand("new-file")
+		}
+		return
+	}
+	i := t.top + row
+	if row < 0 || i < 0 || i >= len(t.rows) {
 		return
 	}
 	t.sel = i
 	r := t.rows[i]
 	switch {
 	case r.dir:
-		if t.expanded[r.path] {
-			delete(t.expanded, r.path)
-		} else {
-			t.expanded[r.path] = true
-		}
-		m.rebuildTree()
+		m.toggleFolder(r.path)
 	case n >= 2:
 		t.focused = false
 		m.status = ""

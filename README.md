@@ -1,9 +1,9 @@
 # ged
 
 A small, fast terminal code editor written in Go. It edits JS, JSX, TS, TSX,
-JSON, Python, YAML, Go, Bash and Markdown (plus CSS/HTML for Tailwind), uses
+JSON, Python, YAML, XML, `.env`, Go, Bash and Markdown (plus CSS/HTML for Tailwind), uses
 WebStorm-style shortcuts, and gets code intelligence (go to definition, find
-usages, "used by", hover, diagnostics, workspace symbols) from existing
+usages, call hierarchy, hover, diagnostics, workspace symbols) from existing
 language servers over LSP.
 
 ## Install
@@ -43,10 +43,17 @@ ged --check-servers       # list language servers and versions
 Every server is optional: without one, highlighting, search and Search
 Everywhere (via the built-in symbol index) still work.
 
+Find usages groups its results by file and by the function around them. Without
+a server it matches names in files of the same language (comments are skipped)
+and says "text match" in the title; with one the results are exact. With the
+cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
+(who calls this function, who calls them...) needs a server.
+
 ## Shortcuts
 
 | Action | Key | Fallback |
 |---|---|---|
+| New file (choose a type, then type a name; `folder/name` works too) | Alt+Insert, or click + in the project tree's title | Ctrl+Alt+N |
 | Save | Ctrl+S | |
 | Undo / Redo | Ctrl+Z / Ctrl+Shift+Z | Ctrl+Y |
 | Find / Replace in file | Ctrl+F / Ctrl+R | |
@@ -57,14 +64,14 @@ Everywhere (via the built-in symbol index) still work.
 | Search Everywhere | Shift Shift | Ctrl+T, Alt+Space |
 | Go to file | Ctrl+Shift+N | Alt+N, Ctrl+P |
 | Project tree (show / focus / hide) | Alt+1 | |
-| Select opened file in project tree | Alt+F1 | |
+| Select opened file in project tree | Alt+F1, or click ◉ in the tree's title | |
 | Go to class | Ctrl+N | Alt+C |
 | Go to symbol | Ctrl+Alt+Shift+N | Alt+S |
 | File structure | Ctrl+F12 | Alt+O |
 | Find action (command palette) | Ctrl+Shift+A | Alt+A |
 | Go to definition | Ctrl+B, F12 | |
 | Find usages | Alt+F7 | Ctrl+Alt+U |
-| Used by (incoming calls) | Ctrl+Alt+H | Alt+H |
+| Call hierarchy (callers, and their callers) | Ctrl+Alt+H | Alt+H |
 | Rename symbol (whole project, via the language server) | Shift+F6 | F2 |
 | Hover | Ctrl+K | |
 | Autocomplete (opens by itself while typing; Tab accepts, ↑/↓ choose, Esc closes) | Ctrl+Space | |
@@ -80,6 +87,11 @@ Everywhere (via the built-in symbol index) still work.
 | Comment line | Ctrl+/ | |
 | Quit | Ctrl+Q | |
 | Keyboard shortcuts (this list, searchable; Enter runs) | F1 | Alt+K |
+| Menu bar (arrows move, Enter runs, Esc closes) | F10 | Alt+M |
+
+Every search and question opens as a popup; Esc or a click outside closes it.
+Find in files searches while you type: Enter opens the selected match,
+Alt+Enter lists them all in a panel at the bottom.
 
 Inside prompts: Alt+C (case), Alt+W (whole word), Alt+X (regex), Alt+M (file
 mask, find in files). In Search Everywhere: Tab switches scope, prefixes `#`
@@ -98,9 +110,14 @@ terminals keep Ctrl+Shift+F/C/V/T/N for themselves; see
 
 ## Mouse
 
+Click a title in the menu bar to open its menu; each entry shows its shortcut.
+Right click opens a menu for what is under the mouse: text, a tab, a file or
+folder in the project tree, or a search result. It only lists what works there.
 Click places the cursor, drag selects, double click selects a word and
 triple click a line (keep dragging to extend by words or lines), Shift+click
-extends the selection, Ctrl+click goes to the definition, a click on the
+extends the selection, Ctrl+drag (or Alt+drag) selects a rectangle: typing,
+delete, copy, cut and paste then work on all its lines at once. Ctrl+click goes
+to the definition, a click on the
 line numbers selects lines. The wheel scrolls without moving the cursor
 (Shift+wheel scrolls sideways). Click a tab to switch to it, middle-click to
 close it. In the project tree a click on a folder opens or closes it and a
@@ -117,6 +134,8 @@ Shift+drag. Set `mouse = false` to turn mouse support off.
 ```toml
 hot_exit = false            # quit without asking; restore unsaved buffers next start
 mouse = true                # click, drag to select, wheel; false leaves the mouse to the terminal
+menu_bar = true             # menu bar on the top row (F10 still opens it when false)
+project_tree = true         # show the project tree at start-up
 
 [autosave]
 on_focus_lost = true
@@ -138,7 +157,9 @@ disabled = true
 ```
 
 `ignore_dirs` (default `node_modules .git dist build __pycache__ .venv .ged`)
-applies to project search and the symbol index.
+applies to project search and the symbol index. `.env` files show up in the
+project tree and in go to file even when `.gitignore` names them, but find and
+replace in files skip ignored ones, so secrets stay out of the results.
 
 Crash-recovery backups live in `~/.local/state/ged/backup/`; the symbol
 index cache in `<project>/.ged/index`.

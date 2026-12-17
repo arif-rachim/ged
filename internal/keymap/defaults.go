@@ -4,6 +4,8 @@ package keymap
 // spelling; several keys may map to one command.
 var DefaultBindings = [][2]string{
 	// File / app
+	{"alt+insert", "new-file"},
+	{"ctrl+alt+n", "new-file"},
 	{"ctrl+s", "save"},
 	{"ctrl+q", "quit"},
 	{"ctrl+w", "close-tab"},
@@ -101,6 +103,8 @@ var DefaultBindings = [][2]string{
 	// Help
 	{"f1", "show-shortcuts"},
 	{"alt+k", "show-shortcuts"},
+	{"f10", "show-menu"},
+	{"alt+m", "show-menu"}, // some terminals keep F10 for their own menu
 }
 
 // Default returns a keymap with DefaultBindings.

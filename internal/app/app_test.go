@@ -36,6 +36,7 @@ func newHarness(t *testing.T, files map[string]string, open ...string) *harness 
 	}
 	cfg := config.Default()
 	cfg.BackupDir = filepath.Join(dir, ".backup")
+	cfg.ProjectTree = false // tests that need the tree open it
 	h := &harness{t: t, dir: dir, clock: &fakeClock{t: time.Unix(1_700_000_000, 0)}, cfg: cfg}
 	h.m = h.newModel(open...)
 	return h

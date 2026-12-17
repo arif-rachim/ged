@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 	"testing"
+
+	uv "github.com/charmbracelet/ultraviolet"
 )
 
 const mainGo = "package main\n\nfunc main() {\n\thello()\n}\n"
@@ -188,4 +190,18 @@ func TestCrashBackupIsOffered(t *testing.T) {
 	s2.WaitFor("saved lost?")
 	s2.Press("ctrl+s")
 	s2.WaitFile("a.txt", "saved lost?\n")
+}
+
+func TestColumnSelection(t *testing.T) {
+	s := Start(t, Options{Files: map[string]string{"a.txt": "aa 11 x\nbb 22 y\ncc 33 z\n"}, Args: []string{"a.txt"}})
+	s.WaitFor("aa 11 x")
+	x, y := s.Locate("11 x")
+	ctrl := uv.KeyMod(uv.ModCtrl)
+	s.emu.SendMouse(uv.MouseClickEvent{X: x, Y: y, Button: uv.MouseLeft, Mod: ctrl})
+	s.emu.SendMouse(uv.MouseMotionEvent{X: x + 2, Y: y + 2, Button: uv.MouseLeft, Mod: ctrl})
+	s.emu.SendMouse(uv.MouseReleaseEvent{X: x + 2, Y: y + 2, Button: uv.MouseLeft, Mod: ctrl})
+	s.WaitFor("3 lines × 2 columns")
+	s.Type("ok")
+	s.Press("ctrl+s")
+	s.WaitFile("a.txt", "aa ok x\nbb ok y\ncc ok z\n")
 }

@@ -143,3 +143,36 @@ func TestProjectTreeRemappable(t *testing.T) {
 		t.Fatal("remapped key should open the tree")
 	}
 }
+
+func TestProjectTreeTargetButton(t *testing.T) {
+	h := newHarness(t, map[string]string{"src/util/str.ts": "y\n", "main.go": "x\n"}, "src/util/str.ts")
+	h.m.RunCommand("toggle-project-tree")
+	h.m.tree.expanded = map[string]bool{h.m.root: true}
+	h.m.rebuildTree()
+	h.selectTree("main.go")
+
+	row := []rune(strings.Split(h.screen(), "\n")[2])
+	x := strings.IndexRune(string(row), '◉')
+	if x < 0 {
+		t.Fatalf("no target button: %q", string(row))
+	}
+	h.clickAt(x, 2, 0)
+	tr := h.m.tree
+	if tr.rows[tr.sel].path != h.path("src/util/str.ts") || !tr.focused {
+		t.Fatalf("selected %v", tr.rows[tr.sel])
+	}
+	// The rest of the title does not move the selection.
+	h.selectTree("main.go")
+	h.clickAt(2, 2, 0)
+	if tr.rows[tr.sel].name != "main.go" {
+		t.Fatal("title click moved the selection")
+	}
+}
+
+func TestProjectTreeTargetOutsideProject(t *testing.T) {
+	h := newHarness(t, map[string]string{"a.txt": "x\n"})
+	h.m.RunCommand("reveal-in-project-tree")
+	if !strings.Contains(h.m.Status(), "not in the project tree") {
+		t.Fatalf("status %q", h.m.Status())
+	}
+}

@@ -10,6 +10,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/arif-rachim/ged/internal/lang"
 )
 
 // rule is one compiled .gitignore line.
@@ -112,6 +114,8 @@ func compileRule(line string) (rule, bool) {
 type Matcher struct {
 	sets []*ignoreSet
 	dirs map[string]bool
+	// keepEnv lets .env files through although .gitignore names them.
+	keepEnv bool
 }
 
 // NewMatcher returns a matcher that skips the named directories anywhere
@@ -129,6 +133,9 @@ func NewMatcher(ignoreDirs []string) *Matcher {
 func (m *Matcher) Ignored(path string, isDir bool) bool {
 	if isDir && m.dirs[filepath.Base(path)] {
 		return true
+	}
+	if m.keepEnv && !isDir && lang.Detect(path, "") == lang.Env {
+		return false
 	}
 	ignored := false
 	for _, s := range m.sets {
@@ -155,6 +162,15 @@ func (m *Matcher) Ignored(path string, isDir bool) bool {
 // Walk calls fn for every non-ignored regular file under root.
 func Walk(root string, ignoreDirs []string, fn func(path string) error) error {
 	return rootMatcher(root, ignoreDirs).walk(root, fn)
+}
+
+// WalkOpenable is Walk plus .env files that .gitignore names: they are
+// usually ignored by git but still edited by hand. Project search uses Walk,
+// so their secrets stay out of results and out of replace in files.
+func WalkOpenable(root string, ignoreDirs []string, fn func(path string) error) error {
+	m := rootMatcher(root, ignoreDirs)
+	m.keepEnv = true
+	return m.walk(root, fn)
 }
 
 // rootMatcher returns a matcher holding the .gitignore files above root
@@ -189,10 +205,12 @@ type Entry struct {
 }
 
 // ReadDir lists dir (root or a folder inside it) with the same rules as
-// Walk: ignored directories and .gitignore matches are left out. Folders
+// WalkOpenable: ignored directories and .gitignore matches are left out,
+// except .env files. Folders
 // come first, then files, each sorted case-insensitively.
 func ReadDir(root, dir string, ignoreDirs []string) ([]Entry, error) {
 	m := rootMatcher(root, ignoreDirs)
+	m.keepEnv = true
 	rel, err := filepath.Rel(root, dir)
 	if err != nil || strings.HasPrefix(rel, "..") {
 		rel = "."
