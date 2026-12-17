@@ -54,6 +54,8 @@ type Model struct {
 
 	docs   []*Document
 	active int
+	// lastDoc is the previously active tab (preselected by switch-tab).
+	lastDoc *Document
 
 	width, height int
 
@@ -523,36 +525,6 @@ func (m *Model) render() ([]string, int, int) {
 	return lines, cx, cy
 }
 
-func (m *Model) renderTabs() string {
-	th := m.theme
-	var sb strings.Builder
-	w := 0
-	m.tabHits = m.tabHits[:0]
-	for i, d := range m.docs {
-		name := " " + d.Name()
-		if d.Buf.Dirty() {
-			name += " ●"
-		}
-		if d.Deleted {
-			name += " ✗"
-		}
-		name += " "
-		st := th.TabIdle
-		if i == m.active {
-			st = th.TabActive
-		}
-		nw := view.StringWidth(name)
-		if w+nw > m.width {
-			break
-		}
-		sb.WriteString(st.SGR() + name)
-		m.tabHits = append(m.tabHits, tabHit{x0: w, x1: w + nw, doc: i})
-		w += nw
-	}
-	sb.WriteString(th.TabIdle.SGR() + strings.Repeat(" ", max(0, m.width-w)) + view.Reset)
-	return sb.String()
-}
-
 func (m *Model) renderStatus() string {
 	th := m.theme
 	d := m.doc()
@@ -675,6 +647,7 @@ func (m *Model) switchTo(i int) {
 		return
 	}
 	prev := m.docs[m.active]
+	m.lastDoc = prev
 	m.active = i
 	m.onSwitchAway(prev)
 }

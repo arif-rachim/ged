@@ -146,6 +146,21 @@ Done. Asked for by Arif; the spec had no tree panel.
 - Tests: `internal/app/tree_test.go`, `TestReadDirMatchesWalkRules` in
   `internal/walk`.
 
+## Tab bar (added after the project tree)
+
+- Every opened file gets a tab at the top; opening a file that is already
+  open switches to its tab. The active tab is highlighted, a tab with
+  unsaved changes shows an orange `●`, and the right end shows
+  `active/total`. Files with the same name show their parent directory
+  (`a/index.ts`, `b/index.ts`).
+- When tabs don't fit, the bar scrolls so the active tab stays visible and
+  shows `‹N` / `N›` for the tabs hidden on each side.
+- Commands (remappable): `next-tab`, `prev-tab` (also Ctrl+Tab in kitty
+  terminals), `switch-tab` (Ctrl+E popup, filterable, Enter returns to the
+  previous tab), `move-tab-left/right`, `close-other-tabs` (keeps unsaved
+  tabs).
+- Tests: `internal/app/tabs_test.go`.
+
 ## Phase 5 — rename and mouse
 
 Done, except the piece table (not needed yet, see decisions).
@@ -161,7 +176,7 @@ Done, except the piece table (not needed yet, see decisions).
   word, triple click line (drag extends by word / line), Shift+click,
   Ctrl+click go to definition, gutter click/drag selects lines, wheel and
   Shift+wheel scroll without moving the cursor, tab click / middle-click
-  close, project tree click (folders toggle, double click opens a file),
+  close (clicking `‹N` / `N›` shows the next hidden tab), project tree click (folders toggle, double click opens a file),
   results panel click / double click, picker click / click outside.
   `mouse = false` in the config turns it off.
 
@@ -178,7 +193,5 @@ both).
 - Piece table (Phase 5): not started; rune-slice lines are still fast
   enough. Simple auto-indent and bracket pairing from Phase 5 are in.
 - Other refactorings (extract, move, code actions) are not supported.
-- Mouse with the new tab bar (PR #5): whichever merges last needs the tab
-  click positions (`tabHits`) recorded in the new `renderTabs`.
 - `workspaceSymbol/resolve` is declared but not used: a symbol without a
   range opens at the top of its file.

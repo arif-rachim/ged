@@ -230,3 +230,34 @@ func TestMouseWithProjectTree(t *testing.T) {
 		t.Fatalf("drag next to tree: %q", got)
 	}
 }
+
+func TestMouseTabOverflowArrows(t *testing.T) {
+	files := map[string]string{}
+	var names []string
+	for i := 0; i < 12; i++ {
+		n := "some_long_file_name_" + string(rune('a'+i)) + ".txt"
+		files[n] = "x"
+		names = append(names, n)
+	}
+	h := newHarness(t, files, names...)
+	h.m.Render()
+	if h.m.active != 11 || len(h.m.tabHits) == 0 || h.m.tabHits[0].doc == 0 {
+		t.Fatalf("setup: active %d hits %+v", h.m.active, h.m.tabHits)
+	}
+	// "‹N" at the left edge shows the tab just before the visible ones.
+	want := h.m.tabHits[0].doc
+	h.clickAt(0, 0, 0)
+	if h.m.active != want {
+		t.Fatalf("left arrow: active %d want %d", h.m.active, want)
+	}
+	// Every visible tab is clickable at its own cells.
+	h.m.Render()
+	for _, hit := range h.m.tabHits[1:] {
+		h.clock.t = h.clock.t.Add(time.Second)
+		h.clickAt(hit.x0+1, 0, 0)
+		if h.m.active != hit.doc {
+			t.Fatalf("click at %d: active %d want %d", hit.x0+1, h.m.active, hit.doc)
+		}
+		break
+	}
+}

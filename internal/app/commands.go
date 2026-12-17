@@ -19,8 +19,12 @@ func (m *Model) registerCommands() {
 	r.Register("save-all", "Save all", do(m.saveAll))
 	r.Register("quit", "Quit", do(m.requestQuit))
 	r.Register("close-tab", "Close tab", do(m.closeActive))
-	r.Register("next-tab", "Next tab", do(func() { m.switchTo((m.active + 1) % len(m.docs)) }))
-	r.Register("prev-tab", "Previous tab", do(func() { m.switchTo((m.active + len(m.docs) - 1) % len(m.docs)) }))
+	r.Register("close-other-tabs", "Close other tabs", do(m.closeOtherTabs))
+	r.Register("next-tab", "Next tab", do(func() { m.nextTab(1) }))
+	r.Register("prev-tab", "Previous tab", do(func() { m.nextTab(-1) }))
+	r.Register("move-tab-left", "Move tab left", do(func() { m.moveTab(-1) }))
+	r.Register("move-tab-right", "Move tab right", do(func() { m.moveTab(1) }))
+	r.Register("switch-tab", "Switch to open tab", do(m.switchTabPicker))
 	r.Register("reload-from-disk", "Reload file from disk", do(m.reloadActive))
 
 	// Editing.
