@@ -40,7 +40,11 @@ type picker struct {
 	seq    int // increases on every query so stale async results are dropped
 	// lastRows keeps the scored rows so late LSP results can be merged.
 	lastRows []scored
+	// box is where the popup was last drawn (mouse hit testing).
+	box pickerBox
 }
+
+type pickerBox struct{ x, y, w, h, listY, listH int }
 
 // panel is the bottom results panel (find in files, usages, callers).
 type panel struct {
@@ -250,6 +254,7 @@ func (m *Model) renderPicker(lines []string, top, height int) (int, int) {
 		listH--
 	}
 	rows = append(rows, p.list.Render(w, listH, th)...)
+	p.box = pickerBox{x: x, y: y, w: w, h: len(rows), listY: y + 2, listH: listH}
 	if p.more > 0 {
 		rows = append(rows, th.PanelDim.SGR()+view.Fit("  "+itoa(p.more)+" more…", w)+view.Reset)
 	}

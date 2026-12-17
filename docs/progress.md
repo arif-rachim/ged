@@ -134,9 +134,38 @@ non-goal.
   stale results, and a gopls run that completes `fmt.Sprin`), and
   `internal/lsp/completion_test.go`.
 
-## Not done yet (Phase 5 and notes)
+## Phase 5 — rename and mouse
 
-- Phase 5 (rename, mouse, piece table) has not been started. Simple
-  auto-indent and bracket pairing from Phase 5 are in.
+Done, except the piece table (not needed yet, see decisions).
+
+- Rename symbol: Shift+F6 / F2. `textDocument/prepareRename` when the
+  server supports it, a prompt with the current name, then
+  `textDocument/rename`. The `WorkspaceEdit` (`changes` or
+  `documentChanges`, any position encoding) is checked completely first,
+  then applied: open buffers in one undo step each, other files written to
+  disk and re-indexed, servers told about the disk changes. Ctrl+Shift+U
+  undoes the whole rename. File create/rename/delete operations are refused.
+- Mouse: click, drag selection with autoscroll past the edges, double click
+  word, triple click line (drag extends by word / line), Shift+click,
+  Ctrl+click go to definition, gutter click/drag selects lines, wheel and
+  Shift+wheel scroll without moving the cursor, tab click / middle-click
+  close, results panel click / double click, picker click / click outside.
+  `mouse = false` in the config turns it off.
+
+Tests: `internal/lsp/edit_test.go` (applying edits with UTF-16 columns,
+CRLF, multi-line and overlapping edits, `documentChanges` decoding,
+`prepareRename` result shapes); `internal/app/mouse_test.go` (clicks, drags,
+double/triple click, gutter, wheel, tabs, results panel);
+`internal/app/rename_test.go` (cursor kept after edits; gopls renames
+`GetUserByID` across an open and a closed file, then one undo restores
+both).
+
+## Not done yet (notes)
+
+- Piece table (Phase 5): not started; rune-slice lines are still fast
+  enough. Simple auto-indent and bracket pairing from Phase 5 are in.
+- Other refactorings (extract, move, code actions) are not supported.
+- Mouse with the project tree side panel (PR #4) and the new tab bar
+  (PR #5): whichever merges last needs the click offsets wired in.
 - `workspaceSymbol/resolve` is declared but not used: a symbol without a
   range opens at the top of its file.

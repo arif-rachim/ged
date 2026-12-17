@@ -76,6 +76,8 @@ var DefaultBindings = [][2]string{
 	{"ctrl+alt+u", "find-usages"},
 	{"ctrl+alt+h", "show-callers"},
 	{"alt+h", "show-callers"},
+	{"shift+f6", "rename-symbol"},
+	{"f2", "rename-symbol"},
 	{"ctrl+alt+left", "nav-back"},
 	{"ctrl+alt+right", "nav-forward"},
 	{"alt+[", "nav-back"},

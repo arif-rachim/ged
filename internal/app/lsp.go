@@ -318,6 +318,10 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 		m.onCompletion(msg)
 	case lspCallsMsg:
 		m.onCalls(msg)
+	case lspPrepareRenameMsg:
+		m.onPrepareRename(msg)
+	case lspRenameMsg:
+		m.onRename(msg)
 	default:
 		m.handleSymbolMsg(msg)
 	}
