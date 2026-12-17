@@ -289,6 +289,13 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 		}
 	}
 	if m.picker == nil && m.prompt == nil && m.completionKey(keymap.FromTea(k)) {
+		if m.lsp.comp == nil {
+			m.signatureAfterKey("") // a suggestion may have been accepted
+		}
+		return
+	}
+	if m.lsp.sig != nil && m.picker == nil && m.prompt == nil && keymap.FromTea(k) == "esc" {
+		m.closeSignature()
 		return
 	}
 	if m.picker != nil {
@@ -313,11 +320,13 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	if c, ok := m.keys.Lookup(key); ok {
 		m.runCommand(c)
 		m.completionAfterKey("", c)
+		m.signatureAfterKey("")
 		return
 	}
 	if k.Text != "" && k.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModSuper) == 0 {
 		m.insertTyped(k.Text)
 		m.completionAfterKey(k.Text, "")
+		m.signatureAfterKey(k.Text)
 		return
 	}
 	if key != "" {
@@ -390,6 +399,7 @@ func (m *Model) afterUpdate() {
 	}
 	m.scheduleHighlight(d)
 	m.updateOccurrences()
+	m.updatePull()
 	m.askInstall()
 	m.afterEdit()
 }
@@ -514,6 +524,7 @@ func (m *Model) render() ([]string, int, int) {
 	}
 	lines = append(lines, m.renderStatus())
 	if m.prompt == nil && m.picker == nil {
+		m.renderSignature(lines, cx, cy)
 		m.renderHover(lines, cx, cy)
 		m.renderCompletion(lines, cx, cy)
 	}

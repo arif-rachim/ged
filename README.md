@@ -52,6 +52,9 @@ Everywhere (via the built-in symbol index) still work.
 Accepting a suggestion from another file or package also adds its import.
 Without a server, autocomplete suggests names from the open files.
 
+Reformat uses the project's own Prettier when `node_modules` has it, ruff or
+black for Python and shfmt for Bash, else the language server.
+
 Find usages groups its results by file and by the function around them. Without
 a server it matches names in files of the same language (comments are skipped)
 and says "text match" in the title; with one the results are exact. With the
@@ -81,6 +84,10 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Go to definition | Ctrl+B, F12 | |
 | Find usages | Alt+F7 | Ctrl+Alt+U |
 | Call hierarchy (callers, and their callers) | Ctrl+Alt+H | Alt+H |
+| Fix or refactor: quick fixes, add import, extract, inline... | Alt+Enter | |
+| Parameter info (opens by itself after `(`) | Alt+P | |
+| Go to implementation / type definition | Ctrl+Alt+B / Ctrl+Shift+B | Alt+I / Alt+T |
+| Reformat file or selection | Ctrl+Alt+L | Alt+L |
 | Rename symbol (whole project, via the language server) | Shift+F6 | F2 |
 | Hover | Ctrl+K | |
 | Autocomplete (opens by itself while typing; Tab or Enter accepts, ↑/↓ choose, Esc closes) | Ctrl+Space | |
@@ -145,6 +152,8 @@ hot_exit = false            # quit without asking; restore unsaved buffers next 
 mouse = true                # click, drag to select, wheel; false leaves the mouse to the terminal
 menu_bar = true             # menu bar on the top row (F10 still opens it when false)
 project_tree = true         # show the project tree at start-up
+format_on_save = false      # reformat on Ctrl+S (never on autosave)
+eslint_on_save = false      # run eslint --fix on Ctrl+S
 install_prompt = true       # offer to install a missing language server
 
 [autosave]

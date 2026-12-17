@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -29,6 +30,8 @@ type diagLine struct {
 	severity int
 	source   string
 	message  string
+	rng      lsp.Range
+	raw      json.RawMessage
 }
 
 type lspState struct {
@@ -48,6 +51,11 @@ type lspState struct {
 	compSeq  int
 	twMu     sync.Mutex
 	install  installState
+	sig      *signature
+	sigSeq   int
+	gen      int // changes sent to servers so far
+	pulled   pullKey
+	pullSeq  int
 }
 
 type lspReadyMsg struct{ c *lsp.Client }
@@ -74,6 +82,7 @@ func (m *Model) startLSP() {
 	mgr.Notify = func(n lsp.Notification) { m.send(lspNotifyMsg{n}) }
 	mgr.Ready = func(c *lsp.Client) { m.send(lspReadyMsg{c}) }
 	mgr.Failed = func(name, root, msg string) { m.send(lspFailedMsg{name, root, msg}) }
+	mgr.ApplyEdit = m.serverEdit
 	m.lsp.mgr = mgr
 	for _, d := range m.docs {
 		m.lspDidOpen(d)
@@ -232,6 +241,7 @@ func (m *Model) flushDoc(d *Document) {
 	}
 	delete(m.lsp.pending, d)
 	d.lspVersion++
+	m.lsp.gen++
 	var text string
 	for _, c := range m.clients(d) {
 		if !c.IsOpen(uri(d)) {
@@ -285,6 +295,7 @@ func (m *Model) externalChanges(paths []string) {
 	}
 	for _, c := range m.lsp.mgr.Clients() {
 		_ = c.DidChangeWatchedFiles(events)
+		m.lsp.gen++
 	}
 }
 
@@ -321,6 +332,18 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 		m.onCompTick(msg)
 	case lspCompletionMsg:
 		m.onCompletion(msg)
+	case pullTickMsg:
+		m.onPullTick(msg)
+	case pullMsg:
+		m.onPull(msg)
+	case lspActionsMsg:
+		m.onActions(msg)
+	case lspEditMsg:
+		m.onEdit(msg)
+	case lspSignatureMsg:
+		m.onSignature(msg)
+	case formattedMsg:
+		m.onFormatted(msg)
 	case lspImportMsg:
 		m.onImport(msg)
 	case lspCallsMsg:
@@ -334,6 +357,26 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 	}
 }
 
+// setDiags replaces the problems one server reports for a file.
+func (m *Model) setDiags(path, server string, diags []lsp.Diagnostic) {
+	var list []diagLine
+	for _, dg := range diags {
+		src := dg.Source
+		if src == "" {
+			src = server
+		}
+		sev := dg.Severity
+		if sev == 0 {
+			sev = lsp.SevError
+		}
+		list = append(list, diagLine{line: dg.Range.Start.Line, severity: sev, source: src, message: dg.Message, rng: dg.Range, raw: dg.Raw})
+	}
+	if m.lsp.diags[path] == nil {
+		m.lsp.diags[path] = map[string][]diagLine{}
+	}
+	m.lsp.diags[path][server] = list
+}
+
 func (m *Model) onNotification(n lsp.Notification) {
 	switch n.Method {
 	case "textDocument/publishDiagnostics":
@@ -342,22 +385,9 @@ func (m *Model) onNotification(n lsp.Notification) {
 			return
 		}
 		path := lsp.URIToPath(p.URI)
-		var list []diagLine
-		for _, dg := range p.Diagnostics {
-			src := dg.Source
-			if src == "" {
-				src = n.Client.Name
-			}
-			sev := dg.Severity
-			if sev == 0 {
-				sev = lsp.SevError
-			}
-			list = append(list, diagLine{line: dg.Range.Start.Line, severity: sev, source: src, message: dg.Message})
-		}
-		if m.lsp.diags[path] == nil {
-			m.lsp.diags[path] = map[string][]diagLine{}
-		}
-		m.lsp.diags[path][n.Client.Name] = list
+		m.setDiags(path, n.Client.Name, p.Diagnostics)
+	case "workspace/diagnostic/refresh":
+		m.lsp.gen++
 	case "window/showMessage":
 		var p struct {
 			Type    int    `json:"type"`
@@ -591,8 +621,29 @@ func (m *Model) gotoDefinition() {
 	m.cmd(func() tea.Msg {
 		ctx, cancel := m.requestCtx()
 		defer cancel()
-		locs, err := c.Definition(ctx, u, pos)
+		locs, err := c.Locations(ctx, "definition", u, pos)
 		return lspLocationsMsg{kind: "definition", locs: locs, enc: c.Encoding, err: err, word: word}
+	})
+}
+
+// gotoRelated jumps to the implementations or the type of the symbol at the
+// cursor, which only a language server knows.
+func (m *Model) gotoRelated(what, title string) {
+	d := m.doc()
+	c := m.needPrimary(d, title)
+	if c == nil {
+		return
+	}
+	if !c.Has(what + "Provider") {
+		m.setStatus("The " + d.Lang.Name + " language server cannot find the " + title)
+		return
+	}
+	pos, u, word := m.cursorPosition(d, c), uri(d), m.wordAtCursor()
+	m.cmd(func() tea.Msg {
+		ctx, cancel := m.requestCtx()
+		defer cancel()
+		locs, err := c.Locations(ctx, what, u, pos)
+		return lspLocationsMsg{kind: title, locs: locs, enc: c.Encoding, err: err, word: word}
 	})
 }
 
@@ -637,8 +688,18 @@ func (m *Model) onLocations(msg lspLocationsMsg) {
 		default:
 			m.pickTargets("Definitions of "+msg.word, targets, cache)
 		}
-	default:
+	case "references":
 		m.serverUsages(msg.word, targets)
+	default:
+		switch len(targets) {
+		case 0:
+			m.setStatus("No " + msg.kind + " found for " + msg.word)
+		case 1:
+			m.setStatus("")
+			m.jumpTo(targets[0])
+		default:
+			m.pickTargets(strings.ToUpper(msg.kind[:1])+msg.kind[1:]+" of "+msg.word, targets, cache)
+		}
 	}
 }
 

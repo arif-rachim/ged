@@ -63,7 +63,7 @@ var DefaultSpecs = map[string]*Spec{
 		FileDirFallback: true,
 		Install:         "npm i -g vscode-langservers-extracted",
 		Packages:        Packages{Npm: []string{"vscode-langservers-extracted"}},
-		InitOptions:     map[string]any{"provideFormatter": false},
+		InitOptions:     map[string]any{"provideFormatter": true},
 		Settings:        map[string]any{"json": map[string]any{"validate": map[string]any{"enable": true}}},
 	},
 	"yaml": {
