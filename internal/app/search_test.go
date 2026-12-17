@@ -140,3 +140,25 @@ func TestReplaceInFilesPreviewApplyUndo(t *testing.T) {
 		t.Fatalf("undo: disk=%q buf=%q", h.read("a.ts"), b.Buf.Text())
 	}
 }
+
+func TestHistoryRemembersTabsAndFarClicks(t *testing.T) {
+	h := newHarness(t, map[string]string{"a.txt": strings.Repeat("line\n", 50), "b.txt": "b\n"}, "b.txt", "a.txt")
+	at := func(name string, line int) {
+		t.Helper()
+		if d := h.m.Active(); d.Name() != name || d.Buf.Cursor.Line != line {
+			t.Fatalf("at %s:%d, want %s:%d", d.Name(), d.Buf.Cursor.Line, name, line)
+		}
+	}
+	h.clickAt(gx, ty+3, 0)  // near: not a jump
+	h.clickAt(gx, ty+20, 0) // far
+	h.key(tea.KeyPgUp, tea.ModCtrl)
+	at("b.txt", 0)
+	h.key(tea.KeyLeft, tea.ModAlt)
+	at("a.txt", 20)
+	h.key(tea.KeyLeft, tea.ModAlt)
+	at("a.txt", 3)
+	h.key(tea.KeyRight, tea.ModAlt)
+	at("a.txt", 20)
+	h.key(tea.KeyRight, tea.ModAlt)
+	at("b.txt", 0)
+}

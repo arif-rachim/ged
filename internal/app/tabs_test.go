@@ -51,11 +51,11 @@ func TestNewlyOpenedFileAddsTab(t *testing.T) {
 
 func TestSwitchAndMoveTabs(t *testing.T) {
 	h := newHarness(t, map[string]string{"a.go": "", "b.go": "", "c.go": ""}, "a.go", "b.go", "c.go")
-	h.key(tea.KeyRight, tea.ModAlt)
+	h.key(tea.KeyPgDown, tea.ModCtrl)
 	if activeName(h) != "a.go" {
 		t.Fatalf("next tab should wrap to a.go, got %s", activeName(h))
 	}
-	h.key(tea.KeyLeft, tea.ModAlt)
+	h.key(tea.KeyPgUp, tea.ModCtrl)
 	if activeName(h) != "c.go" {
 		t.Fatalf("prev tab: %s", activeName(h))
 	}

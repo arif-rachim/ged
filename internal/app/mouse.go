@@ -19,6 +19,8 @@ import (
 const (
 	doubleClickTime = 400 * time.Millisecond
 	wheelLines      = 3
+	// farClick is how many lines a click must move to count as a jump.
+	farClick = 10
 )
 
 type dragUnit int
@@ -214,7 +216,7 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 			if mo.X >= h.x0 && mo.X < h.x1 && h.doc < len(m.docs) {
 				switch mo.Button {
 				case tea.MouseLeft:
-					m.switchTo(h.doc)
+					m.goToTab(h.doc)
 				case tea.MouseMiddle:
 					m.switchTo(h.doc)
 					m.closeActive()
@@ -346,6 +348,9 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 		b.Anchor, b.Cursor = ms.origin.Start, ms.origin.End
 	default:
 		ms.unit = dragChar
+		if p.Line-b.Cursor.Line > farClick || b.Cursor.Line-p.Line > farClick {
+			m.recordJump()
+		}
 		b.SetCursor(p, false)
 	}
 }

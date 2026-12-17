@@ -76,9 +76,9 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Hover | Ctrl+K | |
 | Autocomplete (opens by itself while typing; Tab accepts, ↑/↓ choose, Esc closes) | Ctrl+Space | |
 | Problems in file | Alt+E | |
-| Back / Forward | Ctrl+Alt+Left / Right | Alt+[ / Alt+] |
+| Back / Forward to where you were | Alt+Left / Alt+Right | Ctrl+Alt+Left / Right, Alt+[ / Alt+] |
 | Next / previous result | F3 / Shift+F3 | |
-| Next / previous tab | Alt+Right / Alt+Left | Ctrl+PgDn / Ctrl+PgUp, Ctrl+Tab / Ctrl+Shift+Tab (kitty terminals) |
+| Next / previous tab | Ctrl+PgDn / Ctrl+PgUp | Ctrl+Tab / Ctrl+Shift+Tab (kitty terminals) |
 | List open tabs and jump to one (Enter = previous tab) | Ctrl+E | |
 | Move tab left / right | Alt+Shift+Left / Alt+Shift+Right | Ctrl+Shift+PgUp / Ctrl+Shift+PgDn |
 | Close tab | Ctrl+W | |

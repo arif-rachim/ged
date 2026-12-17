@@ -53,8 +53,11 @@ sequences. That keeps the dependency list short.
   them in the terminal.
 - Ctrl+Q / Ctrl+S are XON/XOFF flow control on some terminals. Bubble dog puts
   the tty in raw mode, which turns flow control off.
-- Ctrl+Alt+Left/Right switch workspaces on many Linux desktops; use Alt+[ and
-  Alt+] insdogd.
+- Ctrl+Alt+Left/Right switch workspaces on many Linux desktops, and Alt+[ is
+  the start of an escape sequence in older terminals. So Alt+Left/Right go
+  back and forward, unlike WebStorm, where they switch tabs; tabs have
+  Ctrl+PgUp/PgDn. Switching tabs and clicking more than 10 lines away count as
+  jumps.
 - F12 opens a drop-down terminal in some setups (Guake, Yakuake).
 - Ctrl+F12 and Alt+F7 are taken by some window managers; Alt+O and Ctrl+Alt+U
   are the fallbacks.

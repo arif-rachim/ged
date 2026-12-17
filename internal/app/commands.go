@@ -173,11 +173,30 @@ func parseLineCol(s string) (int, int, error) {
 	return line, col, nil
 }
 
-// keyHint returns the first binding of cmd for display.
+// keyHint returns the key of cmd to show: the shortest one this terminal can
+// send, if there is a choice.
 func (m *Model) keyHint(cmd string) string {
 	keys := m.keys.KeysFor(cmd)
 	if len(keys) == 0 {
 		return ""
 	}
+	for _, k := range keys {
+		if !m.unreliableKey(k) {
+			return keymap.Display(k)
+		}
+	}
 	return keymap.Display(keys[0])
+}
+
+// unreliableKey reports keys that terminals without the kitty protocol
+// cannot tell from others, such as Ctrl+Tab from Tab.
+func (m *Model) unreliableKey(k string) bool {
+	if m.kitty {
+		return false
+	}
+	switch k {
+	case "ctrl+tab", "ctrl+shift+tab", "alt+[", "alt+]", keymap.DoubleShift:
+		return true
+	}
+	return strings.HasPrefix(k, "ctrl+shift+") && len(k) == len("ctrl+shift+a")
 }

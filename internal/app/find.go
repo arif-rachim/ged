@@ -61,6 +61,9 @@ func (m *Model) here() location {
 func (m *Model) recordJump() {
 	h := &m.nav
 	loc := m.here()
+	if loc.abs == "" {
+		return // an untitled buffer cannot be reopened
+	}
 	if n := len(h.back); n > 0 && h.back[n-1] == loc {
 		return
 	}
@@ -87,6 +90,10 @@ func (m *Model) goLocation(loc location) {
 
 func (m *Model) navBack() {
 	h := &m.nav
+	// Skip entries for where the cursor already is.
+	for len(h.back) > 0 && h.back[len(h.back)-1] == m.here() {
+		h.back = h.back[:len(h.back)-1]
+	}
 	if len(h.back) == 0 {
 		m.setStatus("No earlier location")
 		return

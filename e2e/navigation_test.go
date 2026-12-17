@@ -68,13 +68,13 @@ func TestTabs(t *testing.T) {
 	s.waitTabs("main.go", "util.go", "a.md")
 	s.waitActive("docs/a.md") // the last file named is active
 
-	s.Press("alt+right") // wraps
+	s.Press("ctrl+pgdown") // wraps
 	s.waitActive("main.go")
-	s.Press("alt+right")
+	s.Press("ctrl+pgdown")
 	s.waitActive("util.go")
-	s.Press("alt+left")
+	s.Press("ctrl+pgup")
 	s.waitActive("main.go")
-	s.Press("alt+left")
+	s.Press("ctrl+pgup")
 	s.waitActive("docs/a.md")
 
 	// Move the active tab to the front.
@@ -113,7 +113,7 @@ func TestAutosaveOnTabSwitch(t *testing.T) {
 	s.waitActive("main.go")
 	s.Type("// x\n")
 	s.WaitFor("// x")
-	s.Press("alt+right")
+	s.Press("ctrl+pgdown")
 	s.waitActive("util.go")
 	s.WaitFile("main.go", "// x\n"+project["main.go"])
 }

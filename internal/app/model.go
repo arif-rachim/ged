@@ -645,6 +645,14 @@ func (m *Model) centerCursor(d *Document) {
 	}
 }
 
+// goToTab is switchTo for a tab the user chose: navigate back returns.
+func (m *Model) goToTab(i int) {
+	if i != m.active {
+		m.recordJump()
+	}
+	m.switchTo(i)
+}
+
 func (m *Model) switchTo(i int) {
 	if i == m.active || i < 0 || i >= len(m.docs) {
 		m.active = max(0, min(i, len(m.docs)-1))

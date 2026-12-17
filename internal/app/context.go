@@ -39,7 +39,7 @@ func (m *Model) contextClick(mo tea.Mouse) {
 	case regTabs:
 		for _, h := range m.tabHits {
 			if mo.X >= h.x0 && mo.X < h.x1 && h.doc < len(m.docs) {
-				m.switchTo(h.doc)
+				m.goToTab(h.doc)
 				m.tabContext(mo)
 				return
 			}
