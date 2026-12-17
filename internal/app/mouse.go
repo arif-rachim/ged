@@ -305,6 +305,7 @@ func (m *Model) posAt(x, row int) (p buffer.Pos, inGutter bool) {
 }
 
 func (m *Model) editorClick(mo tea.Mouse, row, n int) {
+	m.closeSignature()
 	if mo.Button != tea.MouseLeft {
 		return
 	}

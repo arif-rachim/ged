@@ -16,7 +16,7 @@ func (m *Model) registerCommands() {
 
 	// File and app.
 	r.Register("new-file", "New file", do(m.newFile))
-	r.Register("save", "Save", func() error { return m.saveDoc(m.doc(), false) })
+	r.Register("save", "Save", m.saveActive)
 	r.Register("save-all", "Save all", do(m.saveAll))
 	r.Register("quit", "Quit", do(m.requestQuit))
 	r.Register("close-tab", "Close tab", do(m.closeActive))
@@ -91,6 +91,12 @@ func (m *Model) registerCommands() {
 
 	// Code intelligence.
 	r.Register("goto-definition", "Go to definition", do(m.gotoDefinition))
+	r.Register("goto-implementation", "Go to implementation", do(func() { m.gotoRelated("implementation", "implementations") }))
+	r.Register("goto-type", "Go to type definition", do(func() { m.gotoRelated("typeDefinition", "type definition") }))
+	r.Register("show-actions", "Fix or refactor (show actions)", do(m.showActions))
+	r.Register("parameter-info", "Parameter info", do(m.showSignature))
+	r.Register("reformat", "Reformat code", do(m.reformat))
+	r.Register("fix-eslint", "Fix with ESLint", do(m.fixWithEslint))
 	r.Register("find-usages", "Find usages", do(m.findUsages))
 	r.Register("show-callers", "Call hierarchy (who calls this)", do(m.showCallers))
 	r.Register("rename-symbol", "Rename symbol", do(m.renameSymbol))

@@ -22,8 +22,8 @@ var menus = []menuDef{
 	{"View", []string{"toggle-project-tree", "reveal-in-project-tree", "", "switch-tab", "next-tab", "prev-tab", "move-tab-left", "move-tab-right"}},
 	{"Search", []string{"find", "replace", "next-result", "prev-result", "", "find-in-files", "replace-in-files", "undo-replace-in-files"}},
 	{"Go", []string{"search-everywhere", "goto-class", "goto-symbol", "file-structure", "goto-line", "",
-		"goto-definition", "find-usages", "show-callers", "", "nav-back", "nav-forward"}},
-	{"Code", []string{"complete", "hover", "rename-symbol", "show-diagnostics", "", "toggle-libraries", "install-servers", "restart-servers"}},
+		"goto-definition", "goto-implementation", "goto-type", "find-usages", "show-callers", "", "nav-back", "nav-forward"}},
+	{"Code", []string{"show-actions", "complete", "parameter-info", "hover", "rename-symbol", "show-diagnostics", "", "reformat", "fix-eslint", "", "toggle-libraries", "install-servers", "restart-servers"}},
 	{"Help", []string{"show-shortcuts", "command-palette"}},
 }
 

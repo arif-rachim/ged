@@ -33,6 +33,7 @@ type Client struct {
 	Encoding Encoding
 	settings map[string]any
 	notify   func(Notification)
+	applyFn  func(c *Client, label string, we WorkspaceEdit) bool
 
 	ServerName    string
 	ServerVersion string
@@ -49,7 +50,9 @@ type StartOptions struct {
 	InitOptions any
 	Settings    map[string]any
 	Notify      func(Notification)
-	Stderr      io.Writer
+	// ApplyEdit makes a change the server asks for and reports success.
+	ApplyEdit func(c *Client, label string, we WorkspaceEdit) bool
+	Stderr    io.Writer
 }
 
 // Start launches the server and performs initialize/initialized.
@@ -71,7 +74,7 @@ func Start(ctx context.Context, o StartOptions) (*Client, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	c := &Client{Name: o.Name, Root: o.Root, Command: o.Command, cmd: cmd, settings: o.Settings, notify: o.Notify, open: map[string]int{}, Encoding: UTF16}
+	c := &Client{Name: o.Name, Root: o.Root, Command: o.Command, cmd: cmd, settings: o.Settings, notify: o.Notify, applyFn: o.ApplyEdit, open: map[string]int{}, Encoding: UTF16}
 	c.conn = NewConn(stdout, stdin, c.handle)
 	go func() { _ = cmd.Wait() }()
 	if err := c.initialize(ctx, o.InitOptions); err != nil {
@@ -134,6 +137,9 @@ func clientCapabilities() map[string]any {
 			"configuration":          true,
 			"workspaceFolders":       true,
 			"workspaceEdit":          map[string]any{"documentChanges": true},
+			"applyEdit":              true,
+			"diagnostics":            map[string]any{"refreshSupport": true},
+			"executeCommand":         map[string]any{},
 			"didChangeConfiguration": map[string]any{"dynamicRegistration": false},
 			"didChangeWatchedFiles":  map[string]any{"dynamicRegistration": false},
 			"symbol": map[string]any{
@@ -142,8 +148,26 @@ func clientCapabilities() map[string]any {
 			},
 		},
 		"textDocument": map[string]any{
-			"synchronization":   map[string]any{"didSave": true, "dynamicRegistration": false},
-			"definition":        map[string]any{"linkSupport": true},
+			"synchronization": map[string]any{"didSave": true, "dynamicRegistration": false},
+			"definition":      map[string]any{"linkSupport": true},
+			"diagnostic":      map[string]any{},
+			"implementation":  map[string]any{"linkSupport": true},
+			"typeDefinition":  map[string]any{"linkSupport": true},
+			"formatting":      map[string]any{},
+			"rangeFormatting": map[string]any{},
+			"signatureHelp": map[string]any{
+				"signatureInformation": map[string]any{
+					"parameterInformation":   map[string]any{"labelOffsetSupport": true},
+					"activeParameterSupport": true,
+				},
+			},
+			"codeAction": map[string]any{
+				"codeActionLiteralSupport": map[string]any{"codeActionKind": map[string]any{"valueSet": []string{
+					"", "quickfix", "refactor", "refactor.extract", "refactor.inline", "refactor.rewrite", "source", "source.organizeImports", "source.fixAll",
+				}}},
+				"isPreferredSupport": true, "disabledSupport": true, "dataSupport": true,
+				"resolveSupport": map[string]any{"properties": []string{"edit"}},
+			},
 			"references":        map[string]any{},
 			"documentHighlight": map[string]any{},
 			"hover":             map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
@@ -191,13 +215,23 @@ func (c *Client) handle(method string, params json.RawMessage, isRequest bool) (
 		return []map[string]any{{"uri": PathToURI(c.Root), "name": filepath.Base(c.Root)}}, nil
 	case "client/registerCapability", "client/unregisterCapability", "window/workDoneProgress/create":
 		return nil, nil
+	case "workspace/diagnostic/refresh":
+		if c.notify != nil {
+			c.notify(Notification{Client: c, Method: method})
+		}
+		return nil, nil
 	case "window/showMessageRequest":
 		if c.notify != nil {
 			c.notify(Notification{Client: c, Method: "window/showMessage", Params: params})
 		}
 		return nil, nil
 	case "workspace/applyEdit":
-		return map[string]any{"applied": false}, nil
+		var p struct {
+			Label string        `json:"label"`
+			Edit  WorkspaceEdit `json:"edit"`
+		}
+		ok := c.applyFn != nil && json.Unmarshal(params, &p) == nil && c.applyFn(c, p.Label, p.Edit)
+		return map[string]any{"applied": ok}, nil
 	}
 	if !isRequest {
 		if c.notify != nil {
@@ -353,15 +387,6 @@ func (c *Client) DidChangeWatchedFiles(events map[string]int) error {
 
 func tdp(uri string, pos Position) map[string]any {
 	return map[string]any{"textDocument": map[string]any{"uri": uri}, "position": pos}
-}
-
-// Definition asks for the definition at pos.
-func (c *Client) Definition(ctx context.Context, uri string, pos Position) ([]Location, error) {
-	var raw json.RawMessage
-	if err := c.conn.Call(ctx, "textDocument/definition", tdp(uri, pos), &raw); err != nil {
-		return nil, err
-	}
-	return DecodeLocations(raw), nil
 }
 
 // References asks for references (declaration excluded).

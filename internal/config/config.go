@@ -50,6 +50,10 @@ type Config struct {
 	MenuBar bool `toml:"menu_bar"`
 	// ProjectTree opens the project tree at start-up.
 	ProjectTree bool `toml:"project_tree"`
+	// FormatOnSave reformats on Ctrl+S (not on autosave); EslintOnSave runs
+	// eslint --fix first.
+	FormatOnSave bool `toml:"format_on_save"`
+	EslintOnSave bool `toml:"eslint_on_save"`
 	// InstallPrompt offers to install a missing language server.
 	InstallPrompt bool `toml:"install_prompt"`
 }

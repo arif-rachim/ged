@@ -72,6 +72,23 @@ type Diagnostic struct {
 	Source   string          `json:"source"`
 	Message  string          `json:"message"`
 	Code     json.RawMessage `json:"code,omitempty"`
+	// Raw is the diagnostic as sent; code actions need all of it.
+	Raw json.RawMessage `json:"-"`
+}
+
+// UnmarshalJSON also keeps the raw diagnostic.
+func (d *Diagnostic) UnmarshalJSON(b []byte) error {
+	type plain Diagnostic
+	if err := json.Unmarshal(b, (*plain)(d)); err != nil {
+		return err
+	}
+	d.Raw = append(json.RawMessage(nil), b...)
+	return nil
+}
+
+// Before reports whether p comes before q.
+func (p Position) Before(q Position) bool {
+	return p.Line < q.Line || (p.Line == q.Line && p.Character < q.Character)
 }
 
 // Severity levels.

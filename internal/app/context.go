@@ -103,6 +103,12 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 			if c.Has("hoverProvider") {
 				code = append(code, m.cmdItem("hover", ""))
 			}
+			if c.Has("implementationProvider") {
+				code = append(code, m.cmdItem("goto-implementation", ""))
+			}
+			if c.Has("typeDefinitionProvider") {
+				code = append(code, m.cmdItem("goto-type", ""))
+			}
 			if c.Has("renameProvider") && !d.ReadOnly {
 				code = append(code, m.cmdItem("rename-symbol", ""))
 			}
@@ -121,6 +127,12 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 	}
 
 	if !d.ReadOnly && block == nil {
+		if c := m.primary(d); c != nil && c.Has("codeActionProvider") {
+			more = append(more, m.cmdItem("show-actions", ""))
+		}
+		if m.formatTool(d) != nil || m.formatServer(d) != nil {
+			more = append(more, m.cmdItem("reformat", ""))
+		}
 		if lineComment(d.Lang) != "" {
 			more = append(more, m.cmdItem("toggle-comment", ""))
 		}

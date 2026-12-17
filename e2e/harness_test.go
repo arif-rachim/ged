@@ -107,7 +107,7 @@ func Start(t *testing.T, o Options) *Session {
 	}
 	home := o.Home
 	if home == "" {
-		home = t.TempDir()
+		home = tempHome(t)
 	}
 	cfgPath := filepath.Join(home, "config.toml")
 	// Whether npm or go is on the machine must not change what tests see.
@@ -499,4 +499,20 @@ func (s *Session) WaitFirstResult(query, want string) {
 		}
 		return false
 	})
+}
+
+// tempHome is t.TempDir for a HOME: language servers may still write caches
+// there for a moment after ged has quit.
+func tempHome(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ged-home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 20 && os.RemoveAll(dir) != nil; i++ {
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+	return dir
 }

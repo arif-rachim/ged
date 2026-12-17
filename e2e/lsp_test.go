@@ -192,3 +192,22 @@ func TestInstallMissingServer(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestGoplsParameterInfoAndActions(t *testing.T) {
+	s := startGopls(t, "util.go")
+	s.Press("ctrl+end")
+	s.Type("\nfunc twice(number int, label string) int { return number }\n\nvar n = twice(")
+	s.WaitFor("│ twice(number int, label string) int │")
+	s.Type("1, \"\"")
+	s.Press("end")
+	s.Press("enter")
+	s.Type("var  m  =  strings.ToUpper(\"x\"")
+	s.Press("end")
+	s.Press("alt+enter")
+	s.WaitFor("Add import")
+	t.Log("\n" + s.Screen())
+	s.Press("enter")
+	s.WaitFor("import \"strings\"")
+	s.Press("alt+l")
+	s.WaitFor("var m = strings.ToUpper(\"x\")")
+}

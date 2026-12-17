@@ -151,6 +151,21 @@ All of these were run by the integration tests in this environment.
 - Without a server `words.go` suggests names from open files of the same
   language, nearest first. In prose, strings and comments only on Ctrl+Space.
 
+## Actions, parameter info, formatting
+
+- Alt+Enter asks for actions at the cursor. When no problem is under it, the
+  first problem on the line is used, so the cursor need not be on the word.
+- tsgo only reports problems when asked (`textDocument/diagnostic`), so ged
+  asks for the active file after changes (`pulldiag.go`).
+- Edits from actions, renames and server commands share
+  `applyWorkspaceEdit`: all files are checked first, one undo step per buffer,
+  and Ctrl+Shift+U undoes everything. Actions that create, move or delete
+  files are refused.
+- A formatter in the project wins over the language server. `setText` only
+  touches lines that differ and keeps the cursor after the same characters.
+- format_on_save is off by default: it runs a program from the project. It
+  applies to Ctrl+S only, and a failing formatter never stops the save.
+
 ## Project tree
 
 - A left side panel (Alt+1, like WebStorm) spans from the tab bar to the

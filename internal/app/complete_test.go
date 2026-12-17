@@ -290,9 +290,9 @@ func TestCompletionPopupFits(t *testing.T) {
 	}
 }
 
-// autoImport types word at the end of main.ext and accepts what a real
-// server suggests from module.
-func autoImport(t *testing.T, srv, file, word, module string, files map[string]string) string {
+// serverModel opens file of a new project with a real language server.
+// drain handles every message that is waiting.
+func serverModel(t *testing.T, srv, file string, files map[string]string) (m *Model, msgs chan tea.Msg, drain func()) {
 	t.Helper()
 	if testing.Short() {
 		t.Skip("integration")
@@ -308,44 +308,67 @@ func autoImport(t *testing.T, srv, file, word, module string, files map[string]s
 	}
 	cfg := config.Default()
 	cfg.BackupDir = t.TempDir()
-	m := New(Options{Root: root, Config: cfg, Files: []OpenRequest{{Path: filepath.Join(root, file)}}})
+	m = New(Options{Root: root, Config: cfg, Files: []OpenRequest{{Path: filepath.Join(root, file)}}})
 	m.syncCmds = true
 	m.Update(tea.WindowSizeMsg{Width: 120, Height: 40})
-	msgs := make(chan tea.Msg, 256)
+	msgs = make(chan tea.Msg, 256)
 	m.SetSender(func(msg tea.Msg) { msgs <- msg })
-	defer m.shutdown()
-	drain := func() {
+	t.Cleanup(m.shutdown)
+	drain = func() {
 		for len(m.syncQueue) > 0 {
 			q := m.syncQueue[0]
 			m.syncQueue = m.syncQueue[1:]
 			m.Update(q)
 		}
 	}
-	pump(t, m, msgs, srv+" ready", func() bool { return m.completionClient(m.Active()) != nil })
-	b := m.Active().Buf
-	b.SetCursor(b.End(), false)
-	for _, r := range word {
+	pump(t, m, msgs, srv+" ready", func() bool { return m.primary(m.Active()) != nil })
+	return m, msgs, drain
+}
+
+func typeKeys(m *Model, drain func(), text string) {
+	for _, r := range text {
 		m.Update(tea.KeyPressMsg{Code: r, Text: string(r)})
 		drain()
 	}
+}
+
+// retry runs try until it is true: servers may still be loading.
+func retry(t *testing.T, what string, try func() bool) {
+	t.Helper()
 	for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		if try() {
+			return
+		}
+	}
+	t.Fatal("timed out: " + what)
+}
+
+// autoImport types word at the end of file and accepts what a real server
+// suggests from module.
+func autoImport(t *testing.T, srv, file, word, module string, files map[string]string) string {
+	t.Helper()
+	m, _, drain := serverModel(t, srv, file, files)
+	b := m.Active().Buf
+	b.SetCursor(b.End(), false)
+	typeKeys(m, drain, word)
+	retry(t, "suggestion from "+module, func() bool {
 		m.RunCommand("complete")
 		drain()
 		p := m.lsp.comp
 		if p == nil {
-			continue
+			return false
 		}
 		for k, i := range p.shown {
 			if strings.Contains(p.items[i].Info(), module) {
 				p.sel = k
 				m.Update(tea.KeyPressMsg{Code: tea.KeyEnter})
 				drain()
-				return b.Text()
+				return true
 			}
 		}
-	}
-	t.Fatalf("no suggestion from %s", module)
-	return ""
+		return false
+	})
+	return b.Text()
 }
 
 func TestAutoImportTypeScript(t *testing.T) {

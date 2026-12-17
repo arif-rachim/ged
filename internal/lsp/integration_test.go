@@ -93,7 +93,7 @@ func (f *fixture) retry(what string, fn func(ctx context.Context) (bool, string)
 
 func (f *fixture) expectDefinition(file string, at Position, wantFile string, wantLine int) {
 	f.retry("definition", func(ctx context.Context) (bool, string) {
-		locs, err := f.c.Definition(ctx, f.uri(file), at)
+		locs, err := f.c.Locations(ctx, "definition", f.uri(file), at)
 		if err != nil {
 			return false, err.Error()
 		}
