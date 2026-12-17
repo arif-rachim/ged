@@ -24,6 +24,9 @@ func TestStartupShowsFileAndStatus(t *testing.T) {
 }
 
 func TestVersionFlag(t *testing.T) {
+	if coverDir != "" {
+		t.Setenv("GOCOVERDIR", coverDir)
+	}
 	out, err := execOutput(gedBin, "-version")
 	if err != nil || !strings.HasPrefix(out, "ged ") {
 		t.Fatalf("ged -version = %q, %v", out, err)

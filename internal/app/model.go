@@ -372,6 +372,11 @@ func isModifierOnly(r rune) bool {
 func (m *Model) handlePaste(s string) {
 	m.closeMenu()
 	m.closeCompletion()
+	// Most terminals send a carriage return for every line break.
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	if m.picker != nil || m.prompt != nil { // one line only
+		s = strings.ReplaceAll(strings.Trim(s, "\n"), "\n", " ")
+	}
 	switch {
 	case m.picker != nil:
 		m.picker.input.Insert(s)

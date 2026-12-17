@@ -42,7 +42,6 @@ type tag struct {
 	name  string
 	r     buffer.Range // the name
 	start buffer.Pos   // the "<"
-	end   buffer.Pos   // after ">"
 }
 
 const (
@@ -184,7 +183,6 @@ func scanTags(lines []string, html bool, fn func(g tag, closing, alone bool)) {
 		}
 		alone := rs[i-1] == '/'
 		i++
-		g.end = pos(i)
 		fn(g, closing, alone)
 		if k := strings.ToLower(g.name); html && !closing && !alone && (k == "script" || k == "style") {
 			raw = k
@@ -229,12 +227,11 @@ func tags(t text, p Problem) []Fix {
 	depth := 0
 	inside := false
 	var at *buffer.Pos
-	var openEnd buffer.Pos
 	scanTags(lines, t.lang == "html", func(g tag, closing, alone bool) {
 		switch {
-		case at != nil:
+		case at != nil: // found
 		case g.r == p.Range:
-			inside, openEnd = true, g.end
+			inside = true
 		case !inside || alone || t.lang == "html" && (void[strings.ToLower(g.name)] || optional[strings.ToLower(g.name)]):
 		case !closing:
 			depth++
@@ -251,7 +248,7 @@ func tags(t text, p Problem) []Fix {
 	if at == nil {
 		return one("Add "+end+" at the end", insert(t.before(buffer.Pos{Line: len(t.lines)}), end))
 	}
-	if at.Line == p.Range.Start.Line || t.before(*at) == openEnd {
+	if at.Line == p.Range.Start.Line {
 		return one("Add "+end, insert(*at, end))
 	}
 	// On lines of its own: like the start tag.

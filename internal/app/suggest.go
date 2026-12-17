@@ -285,6 +285,9 @@ func (m *Model) problemMarks(d *Document, top, h int, out map[int][]view.Mark) {
 
 func (m *Model) gotoProblem(dir int) {
 	d := m.doc()
+	if m.checked.doc == d && fixes.Checks(d.Lang.ID) && d.Buf.LineCount() <= syncHighlightLines {
+		m.runCheck(d) // not what was wrong before the last edit
+	}
 	var lines []int
 	for _, dg := range m.docDiags(d) {
 		if dg.severity <= lsp.SevWarning && dg.line < d.Buf.LineCount() && (len(lines) == 0 || lines[len(lines)-1] != dg.line) {

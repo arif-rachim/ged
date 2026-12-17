@@ -14,6 +14,7 @@ import (
 type snippetState struct {
 	stops []buffer.Range
 	cur   int
+	gone  bool // all of its text was deleted
 }
 
 // shift follows an edit. Typing in the current place makes it longer.
@@ -23,6 +24,9 @@ func (s *snippetState) shift(c buffer.Change) {
 	}
 	r := buffer.Range{Start: c.Start, End: c.OldEnd}
 	dl := c.NewEnd.Line - c.OldEnd.Line
+	if n := len(s.stops); n > 1 && s.stops[0].Start != s.stops[n-1].End && !s.stops[0].Start.Less(c.Start) && !c.OldEnd.Less(s.stops[n-1].End) {
+		s.gone = true
+	}
 	for i := range s.stops {
 		st := &s.stops[i]
 		inside := i == s.cur && !c.Start.Less(st.Start) && !st.End.Less(c.OldEnd)
@@ -110,7 +114,7 @@ func (m *Model) snippetTab(dir int) bool {
 		return false
 	}
 	cur, st := d.Buf.Cursor, s.stops[s.cur]
-	if cur.Less(st.Start) || st.End.Less(cur) {
+	if s.gone || cur.Less(st.Start) || st.End.Less(cur) {
 		d.snippet = nil // the user went elsewhere
 		return false
 	}

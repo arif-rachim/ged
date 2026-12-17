@@ -33,6 +33,7 @@ type prompt struct {
 // picker is a popup with an input and a result list (Search Everywhere,
 // go to file, command palette, definition targets).
 type picker struct {
+	listed string // the input the list belongs to (Search Everywhere)
 	title  string
 	input  ui.Input
 	list   ui.List

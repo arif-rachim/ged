@@ -6,13 +6,13 @@ simplest reasonable behaviour was picked and noted here.
 
 ## Go version
 
-Go 1.26 (latest stable at the time of writing). Bubble dog v2 needs it.
+Go 1.26 (latest stable at the time of writing). Bubble Tea v2 needs it.
 
-## TUI library: Bubble dog v2 (`charm.land/bubbledog/v2`)
+## TUI library: Bubble Tea v2 (`charm.land/bubbletea/v2`)
 
 Picked over `tcell/v2` because:
 
-- Bubble dog v2 speaks the kitty keyboard protocol (progressive keyboard
+- Bubble Tea v2 speaks the kitty keyboard protocol (progressive keyboard
   enhancement) out of the box. It asks for "disambiguate escape codes" by
   default, and a view can ask for more (`ReportEventTypes`,
   `ReportAllKeysAsEscapeCodes`, `ReportAssociatedText`). The terminal answers
@@ -20,7 +20,7 @@ Picked over `tcell/v2` because:
   can be told apart from Ctrl+letter. `tcell/v2` has no kitty support;
   `tcell/v3` added some, but it is newer and less documented.
 - It reports focus in/out (`FocusMsg`/`BlurMsg`, CSI ?1004h), bracketed paste,
-  OSC 52 clipboard (`dog.SetClipboard`) and mouse.
+  OSC 52 clipboard (`tea.SetClipboard`) and mouse.
 - Its renderer ("cursed renderer") diffs the screen cell by cell, so only
   changed cells are written to the terminal. The editor builds a full frame
   string each update, but that is cheap compared with terminal I/O, and only
@@ -31,7 +31,7 @@ sequences. That keeps the dependency list short.
 
 ## Key handling
 
-- Bubble dog decodes keys. `internal/keymap` turns a `dog.Key` into a
+- Bubble Tea decodes keys. `internal/keymap` turns a `tea.Key` into a
   canonical string such as `ctrl+shift+f` and looks it up in the binding
   table (`key string -> command name`). No logic lives in key handlers.
 - The view requests `ReportEventTypes` and `ReportAllKeysAsEscapeCodes` so a
@@ -51,7 +51,7 @@ sequences. That keeps the dependency list short.
   GNOME Terminal, Windows Terminal), Ctrl+Shift+T/N (new tab/window) and
   Ctrl+Shift+A. Use the Alt fallbacks (Alt+F, Alt+R, Alt+N, Alt+A) or unbind
   them in the terminal.
-- Ctrl+Q / Ctrl+S are XON/XOFF flow control on some terminals. Bubble dog puts
+- Ctrl+Q / Ctrl+S are XON/XOFF flow control on some terminals. Bubble Tea puts
   the tty in raw mode, which turns flow control off.
 - Ctrl+Alt+Left/Right switch workspaces on many Linux desktops, and Alt+[ is
   the start of an escape sequence in older terminals. So Alt+Left/Right go
@@ -125,7 +125,7 @@ All of these were run by the integration tests in this environment.
 
 ## Packages beyond the suggested layout
 
-- `internal/app`: the Bubble dog model that wires buffers, views, panels,
+- `internal/app`: the Bubble Tea model that wires buffers, views, panels,
   commands and services together.
 - `internal/lang`: language detection (extension, file name, shebang) and
   indent rules.

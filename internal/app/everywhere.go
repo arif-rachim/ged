@@ -213,6 +213,13 @@ func (m *Model) openEverywhere(tab int, prefix string) {
 		m.cmd(tea.Tick(50*time.Millisecond, func(time.Time) tea.Msg { return everywhereDebounceMsg{seq: seq} }))
 	}
 	p.accept = func(it *ui.Item, _ bool) { m.acceptEverywhere(it) }
+	p.onKey = func(key string) bool {
+		// Enter right after typing must not take a result of the text before.
+		if key == "enter" && p.listed != p.input.String() {
+			m.runEverywhere(p, false)
+		}
+		return false
+	}
 	m.openPicker(p)
 }
 
@@ -304,6 +311,7 @@ func (m *Model) fileItem(p string, score int, pos []int) scored {
 // running servers (workspace/symbol) and merges their answers later.
 func (m *Model) runEverywhere(p *picker, lspToo bool) {
 	raw := p.input.String()
+	p.listed = raw
 	q, tab, current := scopeOf(raw, p.tab)
 	p.tab = tab
 	var rows []scored

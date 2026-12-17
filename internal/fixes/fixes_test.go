@@ -71,6 +71,7 @@ func TestFixes(t *testing.T) {
 		{"python", "import os\ndef a():\n    «foo»(1)\n", `"foo" is not defined`, "Create function 'foo'", "import os\ndef foo(arg1):\n    pass\n\n\ndef a():\n    foo(1)\n"},
 		{"xml", "<a><b>x</«bb»></a>", "</bb> should close <b>", "Change to </b>", "<a><b>x</b></a>"},
 		{"xml", "<a>\n  <«b»>\n    <c/>\n</a>", "<b> is never closed", "Add </b>", "<a>\n  <b>\n    <c/>\n  </b>\n</a>"},
+		{"xml", "<a>\n  <«b»>\n</a>", "<b> is never closed", "Add </b>", "<a>\n  <b>\n  </b>\n</a>"},
 		{"html", "<div></«span»></div>", "</span> closes nothing", "Remove </span>", "<div></div>"},
 		{"makefile", "all:\n«    »echo hi", "Commands must start with a tab, not spaces", "Use a tab", "all:\n\techo hi"},
 		{"typescript", "  «x»()", "Something else", "Ignore with // @ts-expect-error", "  // @ts-expect-error\n  x()"},

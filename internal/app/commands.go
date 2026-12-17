@@ -248,3 +248,12 @@ func (m *Model) unreliableKey(k string) bool {
 	}
 	return strings.HasPrefix(k, "ctrl+shift+") && len(k) == len("ctrl+shift+a")
 }
+
+// CommandTitles lists everything that can be run, title by name, for tests.
+func (m *Model) CommandTitles() map[string]string {
+	out := map[string]string{}
+	for _, c := range m.cmds.All() {
+		out[c.Name] = c.Title
+	}
+	return out
+}

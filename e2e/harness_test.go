@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ import (
 )
 
 // gedBin is the path of the ged binary built once by TestMain.
-var gedBin string
+var gedBin, coverDir string
 
 func TestMain(m *testing.M) {
 	os.Exit(runMain(m))
@@ -37,7 +38,12 @@ func runMain(m *testing.M) int {
 	gedBin = filepath.Join(dir, "ged")
 	_, here, _, _ := runtime.Caller(0)
 	repo := filepath.Dir(filepath.Dir(here))
-	build := exec.Command("go", "build", "-o", gedBin, "./cmd/ged")
+	args := []string{"build", "-o", gedBin}
+	// GED_COVERDIR=folder measures what these tests reach; see doc.go.
+	if coverDir = os.Getenv("GED_COVERDIR"); coverDir != "" {
+		args = append(args, "-cover", "-coverpkg=./...")
+	}
+	build := exec.Command("go", append(args, "./cmd/ged")...)
 	build.Dir = repo
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "building ged: %v\n%s", err, out)
@@ -141,6 +147,9 @@ func Start(t *testing.T, o Options) *Session {
 		"COLORTERM=truecolor",
 		"LANG=C.UTF-8",
 	}, o.Env...)
+	if coverDir != "" {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+coverDir)
+	}
 	if o.LeavePATH {
 		if gp := os.Getenv("GOPATH"); gp != "" {
 			cmd.Env = append(cmd.Env, "GOPATH="+gp)
@@ -194,6 +203,13 @@ func Start(t *testing.T, o Options) *Session {
 	}()
 
 	t.Cleanup(func() {
+		if !s.Exited() && coverDir != "" { // counts are written on the way out
+			cmd.Process.Signal(syscall.SIGTERM)
+			select {
+			case <-s.done:
+			case <-time.After(5 * time.Second):
+			}
+		}
 		if !s.Exited() {
 			cmd.Process.Kill()
 			<-s.done
@@ -422,6 +438,16 @@ func (s *Session) Click(x, y int) {
 	time.Sleep(20 * time.Millisecond)
 	s.emu.SendMouse(uv.MouseReleaseEvent{X: x, Y: y, Button: uv.MouseLeft})
 	time.Sleep(30 * time.Millisecond)
+}
+
+// Resize changes the size of the terminal window.
+func (s *Session) Resize(w, h int) {
+	s.t.Helper()
+	s.emu.Resize(w, h)
+	if err := pty.Setsize(s.pty, &pty.Winsize{Cols: uint16(w), Rows: uint16(h)}); err != nil {
+		s.t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
 }
 
 // Locate returns the screen cell where text first appears. Only rows

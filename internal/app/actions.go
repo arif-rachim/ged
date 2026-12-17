@@ -107,6 +107,11 @@ func (m *Model) requestActions(hint int) {
 		reqs = append(reqs, q)
 	}
 	u, version, cursor := uri(d), b.Version(), b.Cursor
+	if len(reqs) == 0 && (names == nil || names.c == nil) {
+		// Nobody to wait for: an Enter right after must reach the menu.
+		m.onActions(lspActionsMsg{doc: d, version: version, cursor: cursor, own: own, hint: hint})
+		return
+	}
 	m.cmd(func() tea.Msg {
 		ctx, cancel := m.requestCtx()
 		defer cancel()
