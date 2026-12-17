@@ -148,6 +148,11 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 	if m.menu.open {
 		return
 	}
+	if p := m.lsp.comp; p != nil && p.box.has(mo) {
+		p.sel, p.moved = max(0, min(len(p.shown)-1, p.sel+dy)), true
+		p.top = max(min(p.top, p.sel), p.sel-p.box.listH+1)
+		return
+	}
 	if p := m.picker; p != nil {
 		p.list.Move(dy)
 		return
@@ -194,7 +199,7 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 		m.promptClick(m.prompt, mo)
 		return
 	}
-	if m.menuClick(mo) {
+	if m.menuClick(mo) || m.completionClick(mo) {
 		return
 	}
 	if mo.Button == tea.MouseRight {

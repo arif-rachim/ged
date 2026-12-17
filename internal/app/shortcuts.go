@@ -32,7 +32,7 @@ var shortcutSections = []shortcutSection{
 	{"Navigation", []string{"search-everywhere", "goto-file", "goto-class", "goto-symbol", "file-structure",
 		"command-palette", "nav-back", "nav-forward", "toggle-libraries"}},
 	{"Code intelligence", []string{"goto-definition", "find-usages", "show-callers", "rename-symbol", "hover", "complete",
-		"show-diagnostics", "restart-servers"}},
+		"show-diagnostics", "install-servers", "restart-servers"}},
 	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree"}},
 	{"Help", []string{"show-shortcuts", "show-menu"}},
 }

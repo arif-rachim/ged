@@ -86,7 +86,9 @@ type Options struct {
 	// By default PATH only holds system tool folders so no language
 	// server starts and tests are deterministic.
 	LeavePATH bool
-	W, H      int
+	// InstallPrompt lets ged offer to install missing language servers.
+	InstallPrompt bool
+	W, H          int
 }
 
 // Start creates a project folder, writes the files and launches ged.
@@ -108,9 +110,11 @@ func Start(t *testing.T, o Options) *Session {
 		home = t.TempDir()
 	}
 	cfgPath := filepath.Join(home, "config.toml")
-	if o.Config != "" {
-		writeFile(t, cfgPath, o.Config)
+	// Whether npm or go is on the machine must not change what tests see.
+	if !o.InstallPrompt {
+		o.Config = "install_prompt = false\n" + o.Config
 	}
+	writeFile(t, cfgPath, o.Config)
 	w, h := o.W, o.H
 	if w == 0 {
 		w = termW
@@ -129,6 +133,7 @@ func Start(t *testing.T, o Options) *Session {
 	cmd.Env = append([]string{
 		"HOME=" + home,
 		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
+		"XDG_DATA_HOME=" + filepath.Join(home, ".data"),
 		"XDG_STATE_HOME=" + filepath.Join(home, ".state"),
 		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"),
 		"PATH=" + path,

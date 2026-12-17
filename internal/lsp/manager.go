@@ -135,6 +135,17 @@ func (m *Manager) Starting() int {
 	return len(m.starting)
 }
 
+// Forget lets a server that was missing or failed be started again.
+func (m *Manager) Forget(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k := range m.dead {
+		if k.name == name {
+			delete(m.dead, k)
+		}
+	}
+}
+
 // Restart shuts every server down and forgets failures so they start again.
 func (m *Manager) Restart() {
 	m.mu.Lock()

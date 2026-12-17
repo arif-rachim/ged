@@ -16,6 +16,32 @@ type CompletionItem struct {
 	InsertText       string          `json:"insertText"`
 	InsertTextFormat int             `json:"insertTextFormat"`
 	TextEdit         json.RawMessage `json:"textEdit,omitempty"`
+	// AdditionalTextEdits change other places, such as adding an import.
+	AdditionalTextEdits []TextEdit `json:"additionalTextEdits,omitempty"`
+	LabelDetails        struct {
+		Description string `json:"description"`
+	} `json:"labelDetails"`
+	// Raw is the item as the server sent it, to send back to resolve.
+	Raw json.RawMessage `json:"-"`
+}
+
+// UnmarshalJSON also keeps the raw item.
+func (it *CompletionItem) UnmarshalJSON(b []byte) error {
+	type plain CompletionItem
+	if err := json.Unmarshal(b, (*plain)(it)); err != nil {
+		return err
+	}
+	it.Raw = append(json.RawMessage(nil), b...)
+	return nil
+}
+
+// Info is the text shown next to the label: the module of an import, or the
+// type.
+func (it CompletionItem) Info() string {
+	if d := it.LabelDetails.Description; d != "" && (it.Detail == "" || it.Detail == "Auto-import") {
+		return d
+	}
+	return it.Detail
 }
 
 // Edit returns the item's text edit range and text. InsertReplaceEdit
@@ -93,21 +119,22 @@ func StripSnippet(s string) string {
 }
 
 // DecodeCompletion accepts CompletionItem[] | CompletionList | null.
-func DecodeCompletion(raw json.RawMessage) []CompletionItem {
+// incomplete means typing more can bring new items.
+func DecodeCompletion(raw json.RawMessage) (items []CompletionItem, incomplete bool) {
 	raw = json.RawMessage(strings.TrimSpace(string(raw)))
 	if len(raw) == 0 || string(raw) == "null" {
-		return nil
+		return nil, false
 	}
 	if raw[0] == '[' {
-		var items []CompletionItem
 		_ = json.Unmarshal(raw, &items)
-		return items
+		return items, false
 	}
 	var list struct {
-		Items []CompletionItem `json:"items"`
+		Items        []CompletionItem `json:"items"`
+		IsIncomplete bool             `json:"isIncomplete"`
 	}
 	_ = json.Unmarshal(raw, &list)
-	return list.Items
+	return list.Items, list.IsIncomplete
 }
 
 // CompletionKindName returns a short name for a CompletionItemKind.

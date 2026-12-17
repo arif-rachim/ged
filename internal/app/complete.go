@@ -1,6 +1,7 @@
 package app
 
 import (
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -29,6 +30,13 @@ type completion struct {
 	shown []int // indexes into items matching the typed prefix
 	sel   int
 	top   int
+	// client answered; nil for words from the open files.
+	client     *lsp.Client
+	incomplete bool // the server has more once the word is longer
+	moved      bool // the user chose an entry with the arrows
+	// afterSpace: opened by a space, so Enter still means a new line.
+	afterSpace bool
+	box        pickerBox
 }
 
 type compTickMsg struct {
@@ -45,6 +53,20 @@ type lspCompletionMsg struct {
 	items    []lsp.CompletionItem
 	err      error
 	explicit bool
+
+	client     *lsp.Client
+	incomplete bool
+	trigger    string
+}
+
+// lspImportMsg carries what belongs to an accepted suggestion elsewhere in
+// the file. before is the text up to the suggestion when it was accepted.
+type lspImportMsg struct {
+	doc    *Document
+	before string
+	edits  []lsp.TextEdit
+	enc    lsp.Encoding
+	err    error
 }
 
 func isWordRune(r rune) bool { return r == '_' || unicode.IsLetter(r) || unicode.IsDigit(r) }
@@ -70,13 +92,13 @@ func (m *Model) completionClient(d *Document) *lsp.Client {
 // triggerCompletion is the "complete" command (Ctrl+Space).
 func (m *Model) triggerCompletion() {
 	d := m.doc()
+	m.lsp.compSeq++
 	if m.completionClient(d) == nil {
-		if c := m.needPrimary(d, "completion"); c != nil {
-			m.setStatus(d.Lang.Name + " language server has no completion")
+		if !m.openWords() {
+			m.setStatus("No suggestions")
 		}
 		return
 	}
-	m.lsp.compSeq++
 	m.requestCompletion("", true)
 }
 
@@ -109,8 +131,9 @@ func (m *Model) requestCompletion(trigger string, explicit bool) {
 	m.cmd(func() tea.Msg {
 		ctx, cancel := m.requestCtx()
 		defer cancel()
-		items, err := c.Completion(ctx, u, pos, trigger)
-		return lspCompletionMsg{seq: seq, doc: d, line: cur.Line, start: start, enc: c.Encoding, items: items, err: err, explicit: explicit}
+		items, incomplete, err := c.Completion(ctx, u, pos, trigger)
+		return lspCompletionMsg{seq: seq, doc: d, line: cur.Line, start: start, enc: c.Encoding, items: items, err: err, explicit: explicit,
+			client: c, incomplete: incomplete, trigger: trigger}
 	})
 }
 
@@ -128,9 +151,28 @@ func (m *Model) onCompletion(msg lspCompletionMsg) {
 	if cur.Line != msg.line || cur.Col < msg.start {
 		return
 	}
-	m.lsp.comp = &completion{doc: msg.doc, line: msg.line, start: msg.start, enc: msg.enc, items: msg.items}
-	if !m.filterCompletion() && msg.explicit {
-		m.setStatus("No suggestions")
+	// A longer list replacing the open one keeps the entry the user chose.
+	var chosen lsp.CompletionItem
+	old := m.lsp.comp
+	keep := old != nil && old.moved && old.line == msg.line && old.start == msg.start
+	if keep {
+		chosen = old.items[old.shown[old.sel]]
+	}
+	p := &completion{doc: msg.doc, line: msg.line, start: msg.start, enc: msg.enc, items: msg.items,
+		client: msg.client, incomplete: msg.incomplete, afterSpace: msg.trigger == " "}
+	m.lsp.comp = p
+	if !m.filterCompletion() {
+		if msg.explicit {
+			m.setStatus("No suggestions")
+		}
+		return
+	}
+	for k, i := range p.shown {
+		if it := p.items[i]; keep && it.Label == chosen.Label && it.Info() == chosen.Info() {
+			p.sel, p.moved = k, true
+			p.top = max(0, k-completionRows+1)
+			break
+		}
 	}
 }
 
@@ -155,6 +197,8 @@ func (m *Model) filterCompletion() bool {
 		f := it.Filter()
 		lf := strings.ToLower(f)
 		switch {
+		case q != "" && it.Text() == typed:
+			cs = append(cs, cand{i, -1}) // complete already: Enter must not change it
 		case q == "" || strings.HasPrefix(f, typed):
 			cs = append(cs, cand{i, 0})
 		case strings.HasPrefix(lf, q):
@@ -174,12 +218,22 @@ func (m *Model) filterCompletion() bool {
 		p.shown = append(p.shown, c.i)
 	}
 	// Nothing left, or the only match is exactly what was typed.
-	if len(p.shown) == 0 || (len(p.shown) == 1 && p.items[p.shown[0]].Text() == typed) {
+	if len(p.shown) == 0 || (len(p.shown) == 1 && p.done(p.shown[0], typed)) {
 		m.closeCompletion()
 		return false
 	}
-	p.sel, p.top = 0, 0
+	p.sel, p.top, p.moved = 0, 0, false
 	return true
+}
+
+// done reports whether accepting item i would change nothing.
+func (p *completion) done(i int, typed string) bool {
+	it := p.items[i]
+	if it.Text() != typed || len(it.AdditionalTextEdits) > 0 {
+		return false
+	}
+	// Servers that resolve name the module of an import here.
+	return p.client == nil || !p.client.ResolvesCompletion() || it.LabelDetails.Description == ""
 }
 
 func subsequence(s, q string) bool {
@@ -204,12 +258,22 @@ func (m *Model) completionKey(key string) bool {
 		return false
 	}
 	switch key {
+	case "enter":
+		// Enter is a new line again when there is nothing to accept.
+		cur := p.doc.Buf.Cursor
+		typed := string(p.doc.Buf.Line(cur.Line)[min(p.start, cur.Col):cur.Col])
+		if !p.moved && (p.done(p.shown[p.sel], typed) || (p.afterSpace && typed == "")) {
+			m.closeCompletion()
+			m.lsp.compSeq++
+			return false
+		}
+		m.acceptCompletion()
 	case "tab":
 		m.acceptCompletion()
 	case "down", "ctrl+n":
-		p.sel = (p.sel + 1) % len(p.shown)
+		p.sel, p.moved = (p.sel+1)%len(p.shown), true
 	case "up", "ctrl+p":
-		p.sel = (p.sel - 1 + len(p.shown)) % len(p.shown)
+		p.sel, p.moved = (p.sel-1+len(p.shown))%len(p.shown), true
 	case "esc":
 		m.closeCompletion()
 	default:
@@ -246,20 +310,74 @@ func (m *Model) acceptCompletion() {
 		text = t
 	}
 	start = min(start, cur.Col)
+	before := b.TextRange(buffer.Range{End: buffer.Pos{Line: cur.Line, Col: start}})
 	b.Checkpoint()
 	b.BeginGroup("")
 	e := b.Replace(buffer.Range{Start: buffer.Pos{Line: cur.Line, Col: start}, End: buffer.Pos{Line: cur.Line, Col: end}}, text)
 	b.SetCursor(e, false)
 	b.Checkpoint()
 	d.WantCol = -1
+	m.addImport(p, it, before)
+}
+
+// addImport makes the changes a suggestion needs elsewhere, asking the
+// server for them when it did not send them along.
+func (m *Model) addImport(p *completion, it lsp.CompletionItem, before string) {
+	msg := lspImportMsg{doc: p.doc, before: before, edits: it.AdditionalTextEdits, enc: p.enc}
+	if len(msg.edits) > 0 {
+		m.onImport(msg)
+		return
+	}
+	c := p.client
+	if c == nil || len(it.Raw) == 0 || !c.ResolvesCompletion() {
+		return
+	}
+	m.cmd(func() tea.Msg {
+		ctx, cancel := m.requestCtx()
+		defer cancel()
+		full, err := c.ResolveCompletion(ctx, it)
+		msg.edits, msg.err = full.AdditionalTextEdits, err
+		return msg
+	})
+}
+
+func (m *Model) onImport(msg lspImportMsg) {
+	if msg.err != nil {
+		m.setError("Could not add the import: " + msg.err.Error())
+		return
+	}
+	if len(msg.edits) == 0 || !slices.Contains(m.docs, msg.doc) {
+		return
+	}
+	// The edits are for the text before the suggestion. Typing on after it
+	// is fine, but any change above would put them in the wrong place.
+	b := msg.doc.Buf
+	lines := strings.Split(msg.before, "\n")
+	line := func(i int) []rune {
+		if i < 0 || i >= len(lines) {
+			return nil
+		}
+		return []rune(lines[i])
+	}
+	last := len(lines) - 1
+	end := buffer.Pos{Line: last, Col: len([]rune(lines[last]))}
+	edits, err := lsp.ToRuneEdits(msg.edits, msg.enc, line)
+	ok := err == nil && b.TextRange(buffer.Range{End: b.Clamp(end)}) == msg.before
+	for _, e := range edits {
+		ok = ok && !end.Less(buffer.Pos{Line: e.EndLine, Col: e.EndCol})
+	}
+	if !ok {
+		m.setError("The import was not added: the text around it changed")
+		return
+	}
+	applyRuneEdits(b, edits)
+	msg.doc.WantCol = -1
+	m.setStatus("Import added")
 }
 
 // completionAfterKey keeps the popup in step with what was just done in
 // the editor: typed is the inserted text, cmd the command that ran.
 func (m *Model) completionAfterKey(typed, cmd string) {
-	if m.lsp.mgr == nil && m.lsp.comp == nil {
-		return
-	}
 	d := m.doc()
 	if d.blockSel() != nil { // a suggestion would only go to one line
 		m.closeCompletion()
@@ -269,7 +387,13 @@ func (m *Model) completionAfterKey(typed, cmd string) {
 	case typed != "":
 		r := []rune(typed)
 		if len(r) == 1 && isWordRune(r[0]) {
-			if m.lsp.comp == nil || !m.filterCompletion() {
+			open := m.lsp.comp != nil && m.filterCompletion()
+			switch {
+			case m.completionClient(d) == nil:
+				if !open {
+					m.suggestWords()
+				}
+			case !open || m.lsp.comp.incomplete:
 				m.scheduleCompletion("")
 			}
 			return
@@ -296,44 +420,86 @@ func (m *Model) completionAfterKey(typed, cmd string) {
 // renderCompletion draws the popup under (or above) the cursor.
 func (m *Model) renderCompletion(lines []string, cx, cy int) {
 	p := m.lsp.comp
-	if p == nil || cx < 0 || len(p.shown) == 0 {
+	if p == nil {
 		return
 	}
+	p.box = pickerBox{}
+	const extra = 3 // border and the empty row at the bottom
+	below, above := len(lines)-1-(cy+1), cy-m.topRows()
 	rows := min(len(p.shown), completionRows)
+	up := below < rows+extra && above > below
+	if up {
+		rows = min(rows, above-extra)
+	} else {
+		rows = min(rows, below-extra)
+	}
+	if cx < 0 || rows <= 0 {
+		return
+	}
+	// Fewer rows than usual must still show the selected one.
+	top := max(0, min(p.top, len(p.shown)-rows))
+	if p.sel >= top+rows {
+		top = p.sel - rows + 1
+	}
 	lw, kw, dw := 0, 0, 0
 	for _, i := range p.shown {
 		it := p.items[i]
 		lw = max(lw, view.StringWidth(it.Label))
 		kw = max(kw, view.StringWidth(lsp.CompletionKindName(it.Kind)))
-		dw = max(dw, view.StringWidth(firstLine(it.Detail)))
+		dw = max(dw, view.StringWidth(firstLine(it.Info())))
 	}
 	lw = min(lw, 40)
-	w := 1 + lw + 2 + kw + 1
+	inner := 1 + lw + 2 + kw + 1
 	if dw > 0 {
-		w += 1 + min(dw, 30)
+		inner += 1 + min(dw, 30)
 	}
-	w = min(w, m.width)
-	// Align the labels with the start of the completed word.
-	x := max(0, cx-(p.doc.Buf.Cursor.Col-p.start)-1)
-	x = min(x, max(0, m.width-w))
-	y := cy + 1
-	if y+rows >= len(lines)-1 {
-		y = max(1, cy-rows)
+	inner = min(inner, m.width-2)
+	if inner < 4 {
+		return
 	}
-	for r := 0; r < rows && y+r < len(lines); r++ {
-		k := p.top + r
-		if k >= len(p.shown) {
-			break
-		}
-		it := p.items[p.shown[k]]
+	var out []string
+	for _, i := range p.shown[top : top+rows] {
+		it := p.items[i]
 		row := " " + view.Fit(it.Label, lw) + "  " + view.Fit(lsp.CompletionKindName(it.Kind), kw)
 		if dw > 0 {
-			row += "  " + firstLine(it.Detail)
+			row += "  " + firstLine(it.Info())
 		}
 		st := m.theme.Panel
-		if k == p.sel {
+		if i == p.shown[p.sel] {
 			st = m.theme.PanelSel
 		}
-		lines[y+r] = overlayLine(lines[y+r], st.SGR()+view.Fit(row, w)+view.Reset, x, w, m.width)
+		out = append(out, st.SGR()+view.Fit(row, inner)+view.Reset)
 	}
+	w := inner + 2
+	// Align the labels with the start of the completed word.
+	x := max(0, cx-(p.doc.Buf.Cursor.Col-p.start)-2)
+	x = min(x, max(0, m.width-w))
+	y := cy + 1
+	if up {
+		y = cy - rows - extra
+	}
+	m.drawPopup(lines, m.frame(out, inner), x, y, w)
+	p.box = pickerBox{x: x, y: y, w: w, h: rows + extra, listY: y + 1, listH: rows}
+	p.top = top
+}
+
+// topRows is the number of rows above the editor that stay visible.
+func (m *Model) topRows() int { return m.menuHeight() + 1 }
+
+// completionClick accepts the clicked suggestion; true when the click was
+// on the popup.
+func (m *Model) completionClick(mo tea.Mouse) bool {
+	p := m.lsp.comp
+	if p == nil || !p.box.has(mo) {
+		return false
+	}
+	if i := mo.Y - p.box.listY; mo.Button == tea.MouseLeft && i >= 0 && i < p.box.listH {
+		p.sel = p.top + i
+		m.acceptCompletion()
+	}
+	return true
+}
+
+func (b pickerBox) has(mo tea.Mouse) bool {
+	return mo.X >= b.x && mo.X < b.x+b.w && mo.Y >= b.y && mo.Y < b.y+b.h
 }

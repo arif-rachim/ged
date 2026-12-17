@@ -23,7 +23,7 @@ var menus = []menuDef{
 	{"Search", []string{"find", "replace", "next-result", "prev-result", "", "find-in-files", "replace-in-files", "undo-replace-in-files"}},
 	{"Go", []string{"search-everywhere", "goto-class", "goto-symbol", "file-structure", "goto-line", "",
 		"goto-definition", "find-usages", "show-callers", "", "nav-back", "nav-forward"}},
-	{"Code", []string{"complete", "hover", "rename-symbol", "show-diagnostics", "", "toggle-libraries", "restart-servers"}},
+	{"Code", []string{"complete", "hover", "rename-symbol", "show-diagnostics", "", "toggle-libraries", "install-servers", "restart-servers"}},
 	{"Help", []string{"show-shortcuts", "command-palette"}},
 }
 

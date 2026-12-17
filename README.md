@@ -40,8 +40,17 @@ ged --check-servers       # list language servers and versions
 | `marksman` | Markdown links and headings | [releases](https://github.com/artempyanykh/marksman/releases) |
 | `tailwindcss-language-server` | Tailwind classes in JSX/TSX/HTML/CSS | `npm i -g @tailwindcss/language-server` |
 
+ged offers to install a missing server when you open a file that needs it, and
+**Code > Install language servers** lists them all. It uses `npm`, `uv` or `go`
+and puts them in `~/.local/share/ged/servers`, not in your global packages; a
+server on `PATH` wins. Enter on one installed this way updates it. `marksman`
+and `shellcheck` have to be installed by hand.
+
 Every server is optional: without one, highlighting, search and Search
 Everywhere (via the built-in symbol index) still work.
+
+Accepting a suggestion from another file or package also adds its import.
+Without a server, autocomplete suggests names from the open files.
 
 Find usages groups its results by file and by the function around them. Without
 a server it matches names in files of the same language (comments are skipped)
@@ -74,7 +83,7 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Call hierarchy (callers, and their callers) | Ctrl+Alt+H | Alt+H |
 | Rename symbol (whole project, via the language server) | Shift+F6 | F2 |
 | Hover | Ctrl+K | |
-| Autocomplete (opens by itself while typing; Tab accepts, ↑/↓ choose, Esc closes) | Ctrl+Space | |
+| Autocomplete (opens by itself while typing; Tab or Enter accepts, ↑/↓ choose, Esc closes) | Ctrl+Space | |
 | Problems in file | Alt+E | |
 | Back / Forward to where you were | Alt+Left / Alt+Right | Ctrl+Alt+Left / Right, Alt+[ / Alt+] |
 | Next / previous result | F3 / Shift+F3 | |
@@ -136,6 +145,7 @@ hot_exit = false            # quit without asking; restore unsaved buffers next 
 mouse = true                # click, drag to select, wheel; false leaves the mouse to the terminal
 menu_bar = true             # menu bar on the top row (F10 still opens it when false)
 project_tree = true         # show the project tree at start-up
+install_prompt = true       # offer to install a missing language server
 
 [autosave]
 on_focus_lost = true
