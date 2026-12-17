@@ -11,6 +11,13 @@ var DefaultBindings = [][2]string{
 	{"alt+left", "prev-tab"},
 	{"ctrl+pgdown", "next-tab"},
 	{"ctrl+pgup", "prev-tab"},
+	{"ctrl+tab", "next-tab"},
+	{"ctrl+shift+tab", "prev-tab"},
+	{"alt+shift+right", "move-tab-right"},
+	{"alt+shift+left", "move-tab-left"},
+	{"ctrl+shift+pgdown", "move-tab-right"},
+	{"ctrl+shift+pgup", "move-tab-left"},
+	{"ctrl+e", "switch-tab"},
 
 	// Editing
 	{"ctrl+z", "undo"},
