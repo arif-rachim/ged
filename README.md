@@ -75,6 +75,7 @@ Everywhere (via the built-in symbol index) still work.
 | Duplicate line | Ctrl+D | |
 | Comment line | Ctrl+/ | |
 | Quit | Ctrl+Q | |
+| Keyboard shortcuts (this list, searchable; Enter runs) | F1 | Alt+K |
 
 Inside prompts: Alt+C (case), Alt+W (whole word), Alt+X (regex), Alt+M (file
 mask, find in files). In Search Everywhere: Tab switches scope, prefixes `#`

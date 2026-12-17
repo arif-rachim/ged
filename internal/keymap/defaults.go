@@ -94,6 +94,10 @@ var DefaultBindings = [][2]string{
 	// Tool windows
 	{"alt+1", "toggle-project-tree"},
 	{"alt+f1", "reveal-in-project-tree"},
+
+	// Help
+	{"f1", "show-shortcuts"},
+	{"alt+k", "show-shortcuts"},
 }
 
 // Default returns a keymap with DefaultBindings.
