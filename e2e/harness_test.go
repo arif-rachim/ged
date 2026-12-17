@@ -465,8 +465,9 @@ func (s *Session) waitBackup() {
 	deadline := time.Now().Add(waitTimeout)
 	for time.Now().Before(deadline) {
 		found := false
-		filepath.WalkDir(filepath.Join(s.Home, ".state"), func(p string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
+		filepath.WalkDir(filepath.Join(s.Home, ".state", "ged", "backup"), func(p string, d os.DirEntry, err error) error {
+			// Not the temporary file, which is renamed once it is complete.
+			if err == nil && !d.IsDir() && filepath.Ext(p) == ".json" {
 				found = true
 			}
 			return nil
