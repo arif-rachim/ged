@@ -91,6 +91,7 @@ type Model struct {
 	project   *projectState
 	lsp       *lspState
 	sym       *symbolState
+	tree      *treeState
 }
 
 // New creates the model and opens the requested files.
@@ -129,6 +130,7 @@ func New(opts Options) *Model {
 	m.initProject()
 	m.initLSP()
 	m.initSymbols()
+	m.initTree()
 	for _, f := range opts.Files {
 		m.openAt(f.Path, f.Line, f.Col, false)
 	}
@@ -230,6 +232,7 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.onHighlight(msg)
 	case FilesChangedMsg:
 		m.filesChanged(msg.Paths)
+		m.refreshTree()
 	default:
 		m.handleServiceMsg(msg)
 	}
@@ -278,6 +281,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 		return
 	}
 	if m.panel != nil && m.panel.focused && m.panelKey(msg) {
+		return
+	}
+	if m.tree.open && m.tree.focused && m.treeKey(msg) {
 		return
 	}
 	key := keymap.FromTea(k)
@@ -349,6 +355,7 @@ func (m *Model) afterUpdate() {
 	if m.active >= len(m.docs) {
 		m.active = len(m.docs) - 1
 	}
+	m.afterTreeUpdate()
 	d := m.doc()
 	line := d.Buf.Line(d.Buf.Cursor.Line)
 	vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
@@ -393,7 +400,7 @@ func (m *Model) editorHeight() int {
 }
 
 func (m *Model) textWidth() int {
-	return m.width - view.GutterWidth(m.doc().Buf.LineCount())
+	return m.mainWidth() - view.GutterWidth(m.doc().Buf.LineCount())
 }
 
 // View implements tea.Model.
@@ -428,20 +435,21 @@ func (m *Model) Render() []string {
 func (m *Model) render() ([]string, int, int) {
 	th := m.theme
 	d := m.doc()
+	mw := m.mainWidth()
 	lines := make([]string, 0, m.height)
 	lines = append(lines, m.renderTabs())
 	if m.bannerHeight() > 0 {
-		lines = append(lines, th.Banner.SGR()+view.Fit(" "+m.bannerText(), m.width)+view.Reset)
+		lines = append(lines, th.Banner.SGR()+view.Fit(" "+m.bannerText(), mw)+view.Reset)
 	}
 	edTop := len(lines)
 	eh := m.editorHeight()
 	lines = append(lines, view.Render(view.Frame{
-		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: m.width, Height: eh,
+		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: mw, Height: eh,
 		TabWidth: d.Indent.TabWidth, Spans: d.spans, Marks: m.marksFor(d, d.View.Top, eh),
 		Gutter: m.gutterFor(d), Theme: th,
 	})...)
 	cx, cy := -1, -1
-	if m.focus == focusEditor || m.panel == nil || !m.panel.focused {
+	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {
 		line := d.Buf.Line(d.Buf.Cursor.Line)
 		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
 		cx = view.GutterWidth(d.Buf.LineCount()) + vc - d.View.Left
@@ -461,8 +469,18 @@ func (m *Model) render() ([]string, int, int) {
 			hs = th.TabActive
 			cx, cy = -1, -1
 		}
-		lines = append(lines, hs.SGR()+view.Fit(title, m.width)+view.Reset)
-		lines = append(lines, m.panel.list.Render(m.width, ph-1, th)...)
+		lines = append(lines, hs.SGR()+view.Fit(title, mw)+view.Reset)
+		lines = append(lines, m.panel.list.Render(mw, ph-1, th)...)
+	}
+	if tw := m.treeWidth(); tw > 0 {
+		// The side panel spans everything between the tabs and the prompt.
+		tl := m.renderTree(len(lines) - 1)
+		for i, l := range tl {
+			lines[i+1] = l + lines[i+1]
+		}
+		if cx >= 0 {
+			cx += tw
+		}
 	}
 	if m.prompt != nil {
 		pl, pcx := m.prompt.input.Render(m.width, view.Plain)

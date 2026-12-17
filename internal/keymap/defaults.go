@@ -90,6 +90,10 @@ var DefaultBindings = [][2]string{
 	{"ctrl+k", "hover"},
 	{"ctrl+shift+u", "undo-replace-in-files"},
 	{"alt+e", "show-diagnostics"},
+
+	// Tool windows
+	{"alt+1", "toggle-project-tree"},
+	{"alt+f1", "reveal-in-project-tree"},
 }
 
 // Default returns a keymap with DefaultBindings.

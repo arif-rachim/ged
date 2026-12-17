@@ -227,6 +227,7 @@ func (m *Model) onBlur() {
 func (m *Model) onFocus() {
 	// Always re-check open files when the terminal regains focus.
 	m.pollFiles(true)
+	m.refreshTree()
 }
 
 func (m *Model) onTick(now time.Time) {
