@@ -527,7 +527,7 @@ func (m *Model) target(l lsp.Location, enc lsp.Encoding, cache map[string][]stri
 // ---- requests ----------------------------------------------------------------
 
 type lspLocationsMsg struct {
-	kind string // "definition" | "references" | "callers-fallback"
+	kind string // "definition" | "references"
 	locs []lsp.Location
 	enc  lsp.Encoding
 	err  error
@@ -589,10 +589,12 @@ func (m *Model) gotoDefinition() {
 
 func (m *Model) findUsages() {
 	d := m.doc()
-	c := m.needPrimary(d, "references")
-	if c == nil {
+	c := m.primary(d)
+	if c == nil || !c.Has("referencesProvider") {
+		m.textUsages(m.wordAtCursor())
 		return
 	}
+	m.flushDoc(d)
 	pos, u, word := m.cursorPosition(d, c), uri(d), m.wordAtCursor()
 	m.setStatus("Finding usages of " + word + "…")
 	m.cmd(func() tea.Msg {
@@ -627,11 +629,7 @@ func (m *Model) onLocations(msg lspLocationsMsg) {
 			m.pickTargets("Definitions of "+msg.word, targets, cache)
 		}
 	default:
-		title := "Usages of " + msg.word
-		if msg.kind == "callers-fallback" {
-			title = "Used by (references; server has no call hierarchy): " + msg.word
-		}
-		m.showTargets(title, targets, cache)
+		m.serverUsages(msg.word, targets)
 	}
 }
 
@@ -658,44 +656,6 @@ func (m *Model) pickTargets(title string, targets []resultTarget, cache map[stri
 		}
 	}
 	m.openPicker(p)
-}
-
-// showTargets lists locations in the results panel grouped by file.
-func (m *Model) showTargets(title string, targets []resultTarget, cache map[string][]string) {
-	sort.SliceStable(targets, func(i, j int) bool {
-		if targets[i].abs != targets[j].abs {
-			return targets[i].abs < targets[j].abs
-		}
-		if targets[i].line != targets[j].line {
-			return targets[i].line < targets[j].line
-		}
-		return targets[i].col < targets[j].col
-	})
-	var items []ui.Item
-	last := ""
-	files := 0
-	for _, t := range targets {
-		if t.abs != last {
-			n := 0
-			for _, u := range targets {
-				if u.abs == t.abs {
-					n++
-				}
-			}
-			items = append(items, ui.Item{Header: true, Label: relPath(m.root, t.abs), Detail: plural(n, "usage")})
-			last = t.abs
-			files++
-		}
-		line := string(m.lineText(t.abs, t.line, cache))
-		r := searchResultFor(t, line)
-		items = append(items, resultItem(r))
-	}
-	info := plural(len(targets), "usage") + " in " + plural(files, "file")
-	if len(targets) == 0 {
-		items = []ui.Item{{Label: "No usages found"}}
-	}
-	m.showResults(title, info, items)
-	m.setStatus(info)
 }
 
 func (m *Model) hover() {
@@ -784,7 +744,7 @@ func (m *Model) renderHover(lines []string, cx, cy int) {
 	}
 }
 
-// ---- call hierarchy ("used by") -------------------------------------------
+// ---- call hierarchy -------------------------------------------
 
 type callNode struct {
 	c        *lsp.Client
@@ -803,22 +763,19 @@ type lspCallsMsg struct {
 	word   string
 }
 
+// showCallers is the call hierarchy: who calls this function, who calls
+// them, and so on. Only a language server can tell.
 func (m *Model) showCallers() {
 	d := m.doc()
 	c := m.needPrimary(d, "call hierarchy")
 	if c == nil {
 		return
 	}
-	pos, u, word := m.cursorPosition(d, c), uri(d), m.wordAtCursor()
 	if !c.Has("callHierarchyProvider") {
-		m.cmd(func() tea.Msg {
-			ctx, cancel := m.requestCtx()
-			defer cancel()
-			locs, err := c.References(ctx, u, pos)
-			return lspLocationsMsg{kind: "callers-fallback", locs: locs, enc: c.Encoding, err: err, word: word}
-		})
+		m.setStatus(d.Lang.Name + " language server has no call hierarchy; use " + m.keyHint("find-usages") + " (find usages)")
 		return
 	}
+	pos, u, word := m.cursorPosition(d, c), uri(d), m.wordAtCursor()
 	m.setStatus("Finding callers of " + word + "…")
 	m.cmd(func() tea.Msg {
 		ctx, cancel := m.requestCtx()
@@ -852,13 +809,18 @@ func (m *Model) callItem(n *callNode) ui.Item {
 }
 
 func (m *Model) onCalls(msg lspCallsMsg) {
-	if msg.err != nil {
+	if msg.err != nil && msg.parent != nil {
 		m.setError("call hierarchy: " + msg.err.Error())
 		return
 	}
 	if msg.parent == nil {
 		if len(msg.roots) == 0 {
-			m.setStatus("Nothing to show callers for")
+			// Some servers answer with an error for a variable, not a list.
+			s := "Call hierarchy works on functions and methods; for others use " + m.keyHint("find-usages") + " (find usages)"
+			if msg.err != nil {
+				s += ". Server: " + msg.err.Error()
+			}
+			m.setStatus(s)
 			return
 		}
 		var items []ui.Item
@@ -868,7 +830,7 @@ func (m *Model) onCalls(msg lspCallsMsg) {
 			roots = append(roots, n)
 			items = append(items, m.callItem(n))
 		}
-		p := &panel{title: "Used by: " + msg.word, info: "→ expand  ← collapse  Enter: go to call site", focused: true}
+		p := &panel{title: "Callers of " + msg.word, info: "→ expand  ← collapse  Enter: go to call site", focused: true}
 		p.list.SetItems(items)
 		p.accept = func(it *ui.Item) {
 			n := it.Data.(*callNode)

@@ -18,7 +18,7 @@ type shortcutSection struct {
 }
 
 var shortcutSections = []shortcutSection{
-	{"File and tabs", []string{"save", "save-all", "close-tab", "close-other-tabs", "next-tab", "prev-tab", "switch-tab",
+	{"File and tabs", []string{"new-file", "save", "save-all", "close-tab", "close-other-tabs", "next-tab", "prev-tab", "switch-tab",
 		"move-tab-left", "move-tab-right", "reload-from-disk", "quit"}},
 	{"Editing", []string{"undo", "redo", "copy", "cut", "paste", "select-all", "duplicate-line", "toggle-comment",
 		"newline", "backspace", "delete", "delete-word-left", "delete-word-right", "indent", "unindent", "escape"}},
@@ -34,7 +34,7 @@ var shortcutSections = []shortcutSection{
 	{"Code intelligence", []string{"goto-definition", "find-usages", "show-callers", "rename-symbol", "hover", "complete",
 		"show-diagnostics", "restart-servers"}},
 	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree"}},
-	{"Help", []string{"show-shortcuts"}},
+	{"Help", []string{"show-shortcuts", "show-menu"}},
 }
 
 // contextShortcuts are keys handled inside a prompt or popup rather than by
@@ -45,20 +45,26 @@ var contextShortcuts = [][2]string{
 	{"Regex (find prompts)", "Alt+X"},
 	{"File mask (find in files)", "Alt+M"},
 	{"Apply replace in files (preview)", "Ctrl+Enter, Alt+Enter"},
+	{"Show all results in a panel (find in files)", "Alt+Enter, Ctrl+Enter"},
 	{"Switch scope (Search Everywhere)", "Tab, Shift+Tab"},
 	{"Open in new tab (popups)", "Ctrl+Enter"},
 	{"Move in lists (popups)", "Up/Down, Ctrl+P/Ctrl+N, PgUp/PgDn"},
 	{"Accept completion", "Tab"},
 	{"Project tree: move, open, expand", "Up/Down, Enter, Space, Left/Right"},
-	{"Close popup or panel", "Esc"},
+	{"Menus: move, run", "Arrows, Enter"},
+	{"Close popup, menu or panel", "Esc"},
 	{"Mouse: place cursor / select", "Click, drag"},
 	{"Mouse: select word / line", "Double click, triple click"},
 	{"Mouse: extend selection", "Shift+click"},
 	{"Mouse: go to definition", "Ctrl+click"},
+	{"Mouse: select a rectangle (columns)", "Ctrl+drag, Alt+drag"},
 	{"Mouse: select lines", "Click/drag line numbers"},
 	{"Mouse: scroll / scroll sideways", "Wheel, Shift+wheel"},
 	{"Mouse: close tab", "Middle-click tab"},
 	{"Mouse: open result or tree file", "Double click"},
+	{"Mouse: menu for what is under it", "Right click"},
+	{"Mouse: new file in selected folder", "Click + in the tree title"},
+	{"Mouse: select opened file in tree", "Click ◉ in the tree title"},
 }
 
 // showShortcuts opens the keyboard shortcut help: every bound command with

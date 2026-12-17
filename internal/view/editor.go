@@ -30,7 +30,10 @@ type Frame struct {
 	Spans     [][]highlight.Span
 	Marks     map[int][]Mark
 	Gutter    map[int]GutterMark
-	Theme     *Theme
+	// Block returns the characters of a line inside a column selection;
+	// start == end is a caret. nil when there is none.
+	Block func(line int) (start, end int, ok bool)
+	Theme *Theme
 }
 
 // GutterWidth returns the gutter width for a buffer with n lines: one
@@ -126,14 +129,20 @@ func Render(f Frame) []string {
 		if ln < len(f.Spans) {
 			spans = f.Spans[ln]
 		}
-		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, tw, f.TabWidth, spans, f.Marks[ln], hasSel, sel, th)
+		bs, be := -1, -1
+		if f.Block != nil {
+			if s, e, ok := f.Block(ln); ok {
+				bs, be = s, e
+			}
+		}
+		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, tw, f.TabWidth, spans, f.Marks[ln], hasSel, sel, bs, be, th)
 		sb.WriteString(Reset)
 		out = append(out, sb.String())
 	}
 	return out
 }
 
-func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, hasSel bool, sel buffer.Range, th *Theme) {
+func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, hasSel bool, sel buffer.Range, bs, be int, th *Theme) {
 	vc := 0  // visual column within the line
 	out := 0 // cells written
 	si := 0
@@ -170,6 +179,11 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		if hasSel && inSel(sel, ln, i) {
 			st.BG = th.Selection
 		}
+		if i >= bs && i < be {
+			st.BG = th.Selection
+		} else if i == bs && bs == be {
+			st.Reverse = true
+		}
 		if vc+rw <= left {
 			vc += rw
 			continue
@@ -193,6 +207,11 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		}
 		vc += RuneWidth(r, vc, tabW)
 		emit(st, glyph, rw)
+	}
+	if out < width && bs == len(line) && bs == be && vc >= left { // caret at the line end
+		st := th.Text
+		st.Reverse = true
+		emit(st, " ", 1)
 	}
 	// Selection that covers the line break.
 	if out < width && hasSel && ln >= sel.Start.Line && ln < sel.End.Line {

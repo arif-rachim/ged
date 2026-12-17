@@ -23,6 +23,10 @@ func (m *Model) insertTyped(s string) {
 		return
 	}
 	b := d.Buf
+	if bs := d.blockSel(); bs != nil {
+		m.blockReplace(d, bs, s)
+		return
+	}
 	if b.HasSelection() {
 		b.Checkpoint()
 		b.BeginGroup("")
@@ -85,6 +89,9 @@ func (m *Model) insertBlock(s string) {
 		return
 	}
 	s = strings.ReplaceAll(s, "\r\n", "\n")
+	if m.blockPaste(d, s) {
+		return
+	}
 	b := d.Buf
 	b.Checkpoint()
 	b.BeginGroup("")
@@ -163,6 +170,10 @@ func (m *Model) backspace() {
 		return
 	}
 	b := d.Buf
+	if s := d.blockSel(); s != nil {
+		m.blockDelete(d, s, true)
+		return
+	}
 	if b.HasSelection() {
 		m.deleteSelection()
 		return
@@ -201,6 +212,10 @@ func (m *Model) deleteForward() {
 		return
 	}
 	b := d.Buf
+	if s := d.blockSel(); s != nil {
+		m.blockDelete(d, s, false)
+		return
+	}
 	if b.HasSelection() {
 		m.deleteSelection()
 		return
@@ -225,6 +240,10 @@ func (m *Model) deleteWord(left bool) {
 		return
 	}
 	b := d.Buf
+	if s := d.blockSel(); s != nil && s.wide() {
+		m.blockDelete(d, s, left)
+		return
+	}
 	if b.HasSelection() {
 		m.deleteSelection()
 		return
@@ -261,6 +280,10 @@ func (m *Model) indent() {
 		return
 	}
 	b := d.Buf
+	if s := d.blockSel(); s != nil {
+		m.blockReplace(d, s, d.Indent.Unit())
+		return
+	}
 	if !b.HasSelection() {
 		b.BeginGroup("type")
 		unit := d.Indent.Unit()
@@ -349,7 +372,7 @@ func (m *Model) duplicateLine() {
 
 func lineComment(l *lang.Language) string {
 	switch l {
-	case lang.Python, lang.YAML, lang.Bash, lang.Makefile:
+	case lang.Python, lang.YAML, lang.Bash, lang.Makefile, lang.Env:
 		return "#"
 	case lang.JavaScript, lang.JSX, lang.TypeScript, lang.TSX, lang.Go, lang.JSONC, lang.SCSS:
 		return "//"
@@ -415,6 +438,9 @@ func (m *Model) toggleComment() {
 func (m *Model) copySelection(cut bool) {
 	d := m.doc()
 	b := d.Buf
+	if m.blockCopy(d, cut) {
+		return
+	}
 	var text string
 	if b.HasSelection() {
 		text = b.TextRange(b.Selection())
@@ -439,7 +465,7 @@ func (m *Model) copySelection(cut bool) {
 			b.Checkpoint()
 		}
 	}
-	m.clipboard = text
+	m.clipboard, m.blockClip = text, ""
 	m.cmd(tea.SetClipboard(text)) // OSC 52; ignored by terminals without it
 }
 
@@ -449,7 +475,7 @@ func (m *Model) paste() {
 	}
 	d := m.doc()
 	b := d.Buf
-	if strings.HasSuffix(m.clipboard, "\n") && !b.HasSelection() && strings.Count(m.clipboard, "\n") == 1 {
+	if d.blockSel() == nil && m.clipboard != m.blockClip && strings.HasSuffix(m.clipboard, "\n") && !b.HasSelection() && strings.Count(m.clipboard, "\n") == 1 {
 		// Whole-line paste goes above the current line.
 		if m.readOnlyGuard(d) {
 			return
@@ -487,6 +513,7 @@ const (
 func (m *Model) move(mo motion, extend bool) {
 	d := m.doc()
 	b := d.Buf
+	d.block = nil
 	b.Checkpoint()
 	cur := b.Cursor
 	// Collapsing a selection with Left/Right jumps to its edge.

@@ -23,6 +23,7 @@ type projectState struct {
 	repl   string
 	opts   search.Options
 	mask   string
+	dir    string // folder to search ("" = the whole project)
 	cancel context.CancelFunc
 	seq    int
 	// lastReplace makes the latest replace-in-files undoable.
@@ -66,7 +67,9 @@ func (m *Model) projectInfo() string {
 	return toggle(p.opts.CaseSensitive, "Aa") + toggle(p.opts.WholeWord, "W") + toggle(p.opts.Regex, ".*") + " mask: " + mask + "  Alt+C/W/X/M"
 }
 
-func (m *Model) projectToggleKey(key string, reopen func()) bool {
+// projectToggleKey handles the search option keys. cur is the text typed so
+// far; reopen brings the search back after asking for a file mask.
+func (m *Model) projectToggleKey(key, cur string, reopen func()) bool {
 	p := m.project
 	switch key {
 	case "alt+c":
@@ -76,8 +79,8 @@ func (m *Model) projectToggleKey(key string, reopen func()) bool {
 	case "alt+x":
 		p.opts.Regex = !p.opts.Regex
 	case "alt+m":
-		cur := m.prompt.input.String()
 		m.closePrompt()
+		m.closePicker()
 		in := ui.Input{Prompt: "File mask (e.g. *.ts,*.tsx; empty = all): "}
 		in.Set(p.mask)
 		m.openPrompt(&prompt{input: in, onSubmit: func(s string) {
@@ -92,7 +95,27 @@ func (m *Model) projectToggleKey(key string, reopen func()) bool {
 	return true
 }
 
-func (m *Model) openProjectSearch(replace bool) {
+// openProjectSearch asks what to find in the whole project.
+func (m *Model) openProjectSearch(replace bool) { m.openFolderSearch(m.root, replace) }
+
+// openFolderSearch asks what to find in dir and the folders below it.
+func (m *Model) openFolderSearch(dir string, replace bool) {
+	m.project.dir = dir
+	if dir == m.root {
+		m.project.dir = ""
+	}
+	m.projectSearchPrompt(replace)
+}
+
+// searchScope names where the search looks: "files" or "src/".
+func (m *Model) searchScope() string {
+	if m.project.dir == "" {
+		return "files"
+	}
+	return filepath.ToSlash(relPath(m.root, m.project.dir)) + "/"
+}
+
+func (m *Model) projectSearchPrompt(replace bool) {
 	p := m.project
 	d := m.doc()
 	if d.Buf.HasSelection() {
@@ -100,17 +123,17 @@ func (m *Model) openProjectSearch(replace bool) {
 			p.query = d.Buf.TextRange(sel)
 		}
 	}
-	label := "Find in files: "
-	if replace {
-		label = "Replace in files: "
+	if !replace {
+		m.openLiveSearch()
+		return
 	}
-	in := ui.Input{Prompt: label}
+	in := ui.Input{Prompt: "Replace in " + m.searchScope() + ": "}
 	in.Set(p.query)
 	m.openPrompt(&prompt{
 		input: in,
 		info:  m.projectInfo,
 		onKey: func(key string) bool {
-			return m.projectToggleKey(key, func() { m.openProjectSearch(replace) })
+			return m.projectToggleKey(key, p.query, func() { m.projectSearchPrompt(true) })
 		},
 		onChange: func(s string) { p.query = s },
 		onSubmit: func(s string) {
@@ -119,18 +142,14 @@ func (m *Model) openProjectSearch(replace bool) {
 			if s == "" {
 				return
 			}
-			if replace {
-				m.openReplaceInFilesWith()
-				return
-			}
-			m.runProjectSearch(false)
+			m.openReplaceInFilesWith()
 		},
 	})
 }
 
 func (m *Model) openReplaceInFilesWith() {
 	p := m.project
-	in := ui.Input{Prompt: "Replace \"" + p.query + "\" in files with: "}
+	in := ui.Input{Prompt: "Replace \"" + p.query + "\" in " + m.searchScope() + " with: "}
 	in.Set(p.repl)
 	m.openPrompt(&prompt{
 		input:    in,
@@ -153,6 +172,9 @@ func (m *Model) runProjectSearch(replace bool) {
 	p.cancel = cancel
 	p.seq++
 	seq, query, root := p.seq, p.query, m.root
+	if p.dir != "" {
+		root = p.dir
+	}
 	o := search.ProjectOptions{Options: p.opts, Mask: p.mask, IgnoreDirs: m.cfg.IgnoreDirs}
 	m.setStatus("Searching for " + query + "…")
 	m.cmd(func() tea.Msg {
@@ -176,8 +198,22 @@ func (m *Model) onProjectResults(msg projectResultsMsg) {
 		m.previewReplace(results)
 		return
 	}
-	files := map[string]bool{}
-	var items []ui.Item
+	items, files := m.resultItems(results)
+	note := ""
+	if errors.Is(msg.err, search.ErrTooMany) {
+		note = " (stopped at limit)"
+	}
+	title := "Find in " + m.searchScope() + ": " + msg.query
+	info := plural(len(results), "match") + " in " + plural(files, "file") + note
+	if len(results) == 0 {
+		items = []ui.Item{{Label: "No matches"}}
+	}
+	m.showResults(title, info, items)
+	m.setStatus(info)
+}
+
+// resultItems lists results under a header per file, and counts the files.
+func (m *Model) resultItems(results []search.Result) (items []ui.Item, files int) {
 	last := ""
 	count := map[string]int{}
 	for _, r := range results {
@@ -185,23 +221,13 @@ func (m *Model) onProjectResults(msg projectResultsMsg) {
 	}
 	for _, r := range results {
 		if r.Path != last {
-			files[r.Path] = true
+			files++
 			items = append(items, ui.Item{Header: true, Label: relPath(m.root, r.Path), Detail: plural(count[r.Path], "match")})
 			last = r.Path
 		}
 		items = append(items, resultItem(r))
 	}
-	note := ""
-	if errors.Is(msg.err, search.ErrTooMany) {
-		note = " (stopped at limit)"
-	}
-	title := "Find in files: " + msg.query
-	info := plural(len(results), "match") + " in " + plural(len(files), "file") + note
-	if len(results) == 0 {
-		items = []ui.Item{{Label: "No matches"}}
-	}
-	m.showResults(title, info, items)
-	m.setStatus(info)
+	return items, files
 }
 
 func resultItem(r search.Result) ui.Item {
@@ -263,7 +289,11 @@ func (m *Model) overlayOpenBuffers(results []search.Result, query string) []sear
 }
 
 func (m *Model) inProjectScope(abs string) bool {
-	rel, err := filepath.Rel(m.root, abs)
+	root := m.root
+	if m.project.dir != "" {
+		root = m.project.dir
+	}
+	rel, err := filepath.Rel(root, abs)
 	return err == nil && !strings.HasPrefix(rel, "..") && searchMaskOK(m.project.mask, abs)
 }
 
@@ -344,10 +374,13 @@ func (m *Model) previewReplace(results []search.Result) {
 			m.openAt(t.abs, t.line+1, 1, true)
 		}
 	}
+	pn.apply = func() {
+		m.panel = nil
+		m.applyReplace(plan)
+	}
 	pn.onKey = func(key string) bool {
 		if key == "ctrl+enter" || key == "alt+enter" {
-			m.panel = nil
-			m.applyReplace(plan)
+			pn.apply()
 			return true
 		}
 		return false

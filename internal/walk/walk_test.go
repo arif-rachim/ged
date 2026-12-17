@@ -114,3 +114,30 @@ func TestReadDirMatchesWalkRules(t *testing.T) {
 	eq(names(filepath.Join(root, "src")), []string{"a.ts", "keep.log"})
 	eq(names(filepath.Join(root, "sub")), []string{".gitignore", "c.go"})
 }
+
+func TestIgnoredEnvFilesCanBeOpenedButNotSearched(t *testing.T) {
+	root := t.TempDir()
+	os.Mkdir(filepath.Join(root, ".git"), 0o755)
+	mk(t, root, ".env", "api/.env.local", "a.log", "main.go", "node_modules/x/.env")
+	os.WriteFile(filepath.Join(root, ".gitignore"), []byte(".env*\n*.log\n"), 0o644)
+	ig := []string{"node_modules", ".git"}
+	list := func(walk func(string, []string, func(string) error) error) string {
+		got := ""
+		walk(root, ig, func(p string) error {
+			r, _ := filepath.Rel(root, p)
+			got += filepath.ToSlash(r) + " "
+			return nil
+		})
+		return got
+	}
+	if got := list(WalkOpenable); got != ".env .gitignore api/.env.local main.go " {
+		t.Errorf("WalkOpenable: %s", got)
+	}
+	if got := list(Walk); got != ".gitignore main.go " {
+		t.Errorf("Walk: %s", got)
+	}
+	ents, err := ReadDir(root, root, ig)
+	if err != nil || len(ents) != 4 || ents[1].Name != ".env" {
+		t.Errorf("ReadDir: %v %v", ents, err)
+	}
+}

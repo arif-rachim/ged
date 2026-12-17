@@ -10,8 +10,9 @@ import (
 	"github.com/arif-rachim/ged/internal/buffer"
 )
 
-// Text starts at x=5 (gutter of 5 cells) and line 0 is at y=1 (tab bar).
-const gx, ty = 5, 1
+// Text starts at x=5 (gutter of 5 cells) and line 0 is at y=2 (menu bar,
+// tab bar).
+const gx, ty = 5, 2
 
 func click(x, y int, mod tea.KeyMod) tea.MouseClickMsg {
 	return tea.MouseClickMsg{X: x, Y: y, Button: tea.MouseLeft, Mod: mod}
@@ -158,12 +159,12 @@ func TestMouseTabs(t *testing.T) {
 	if h.m.Active().Name() != "b.txt" {
 		t.Fatal("setup")
 	}
-	h.clickAt(2, 0, 0)
+	h.clickAt(2, 1, 0)
 	if h.m.Active().Name() != "a.txt" {
 		t.Fatalf("active %s", h.m.Active().Name())
 	}
 	h.m.Render()
-	h.update(tea.MouseClickMsg{X: 10, Y: 0, Button: tea.MouseMiddle})
+	h.update(tea.MouseClickMsg{X: 10, Y: 1, Button: tea.MouseMiddle})
 	if len(h.m.Docs()) != 1 || h.m.Active().Name() != "a.txt" {
 		t.Fatalf("middle click: %d docs, active %s", len(h.m.Docs()), h.m.Active().Name())
 	}
@@ -173,7 +174,7 @@ func TestMouseResultsPanel(t *testing.T) {
 	h := newHarness(t, map[string]string{"a.txt": "x\nfoo\n", "b.txt": "foo foo\n"}, "a.txt")
 	h.key('f', tea.ModAlt)
 	h.typeText("foo")
-	h.enter()
+	h.key(tea.KeyEnter, tea.ModAlt)
 	if h.m.panel == nil {
 		t.Fatal("no results panel")
 	}
@@ -204,14 +205,14 @@ func TestMouseWithProjectTree(t *testing.T) {
 	if tw == 0 || strings.Join(h.treeNames(), ",") != "src,main.go" {
 		t.Fatalf("setup: width %d rows %v", tw, h.treeNames())
 	}
-	// Row 0 of the tree list is at y=2 (y=1 is its title): click src.
-	h.clickAt(3, 2, 0)
+	// Row 0 of the tree list is at y=3 (y=2 is its title): click src.
+	h.clickAt(3, 3, 0)
 	if strings.Join(h.treeNames(), ",") != "src,  app.ts,main.go" {
 		t.Fatalf("folder click: %v", h.treeNames())
 	}
 	// Double click app.ts opens it.
-	h.clickAt(3, 3, 0)
-	h.clickAt(3, 3, 0)
+	h.clickAt(3, 4, 0)
+	h.clickAt(3, 4, 0)
 	if h.m.Active().Name() != "app.ts" || h.m.tree.focused {
 		t.Fatalf("active %s, tree focused %v", h.m.Active().Name(), h.m.tree.focused)
 	}
@@ -246,7 +247,7 @@ func TestMouseTabOverflowArrows(t *testing.T) {
 	}
 	// "‹N" at the left edge shows the tab just before the visible ones.
 	want := h.m.tabHits[0].doc
-	h.clickAt(0, 0, 0)
+	h.clickAt(0, 1, 0)
 	if h.m.active != want {
 		t.Fatalf("left arrow: active %d want %d", h.m.active, want)
 	}
@@ -254,7 +255,7 @@ func TestMouseTabOverflowArrows(t *testing.T) {
 	h.m.Render()
 	for _, hit := range h.m.tabHits[1:] {
 		h.clock.t = h.clock.t.Add(time.Second)
-		h.clickAt(hit.x0+1, 0, 0)
+		h.clickAt(hit.x0+1, 1, 0)
 		if h.m.active != hit.doc {
 			t.Fatalf("click at %d: active %d want %d", hit.x0+1, h.m.active, hit.doc)
 		}

@@ -65,6 +65,8 @@ type Model struct {
 	savedFlag time.Time // shows a short "saved" indicator
 
 	clipboard string
+	// blockClip is the clipboard text when it was copied as a block.
+	blockClip string
 
 	prompt *prompt
 	picker *picker
@@ -92,7 +94,9 @@ type Model struct {
 	lsp       *lspState
 	sym       *symbolState
 	tree      *treeState
+	menu      menuState
 	mouse     mouseState
+	occur     occurState
 	// tabHits are the tab bar cells of each tab, from the last render.
 	tabHits []tabHit
 	// followed is the state the viewport last followed the cursor for;
@@ -144,6 +148,11 @@ func New(opts Options) *Model {
 	m.restoreHotExit(len(opts.Files) == 0)
 	if len(m.docs) == 0 {
 		m.docs = append(m.docs, newUntitled())
+	}
+	if cfg.ProjectTree {
+		// Shown from the start; the cursor stays in the editor.
+		m.tree.open = true
+		m.revealInTree(false)
 	}
 	return m
 }
@@ -262,10 +271,15 @@ func (m *Model) kittyHint() {
 func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	k := msg.Key()
 	if m.shift.Press(k, m.now()) {
+		m.closeMenu()
 		m.runCommand(m.lookupOr(keymap.DoubleShift))
 		return
 	}
 	if keymap.IsShift(k) || isModifierOnly(k.Code) {
+		return
+	}
+	if m.menu.open {
+		m.menuKey(k)
 		return
 	}
 	if len(m.lsp.hover) > 0 {
@@ -328,6 +342,7 @@ func isModifierOnly(r rune) bool {
 }
 
 func (m *Model) handlePaste(s string) {
+	m.closeMenu()
 	m.closeCompletion()
 	switch {
 	case m.picker != nil:
@@ -374,6 +389,7 @@ func (m *Model) afterUpdate() {
 		m.followed = fk
 	}
 	m.scheduleHighlight(d)
+	m.updateOccurrences()
 	m.afterEdit()
 }
 
@@ -397,15 +413,8 @@ func (m *Model) panelHeight() int {
 	return h
 }
 
-func (m *Model) promptHeight() int {
-	if m.prompt != nil {
-		return 1
-	}
-	return 0
-}
-
 func (m *Model) editorHeight() int {
-	h := m.height - 2 - m.bannerHeight() - m.panelHeight() - m.promptHeight()
+	h := m.height - 2 - m.menuHeight() - m.bannerHeight() - m.panelHeight()
 	if h < 1 {
 		h = 1
 	}
@@ -453,7 +462,11 @@ func (m *Model) render() ([]string, int, int) {
 	d := m.doc()
 	mw := m.mainWidth()
 	lines := make([]string, 0, m.height)
+	if m.menuHeight() > 0 {
+		lines = append(lines, m.renderMenuBar())
+	}
 	lines = append(lines, m.renderTabs())
+	treeTop := len(lines)
 	if m.bannerHeight() > 0 {
 		lines = append(lines, th.Banner.SGR()+view.Fit(" "+m.bannerText(), mw)+view.Reset)
 	}
@@ -462,7 +475,7 @@ func (m *Model) render() ([]string, int, int) {
 	lines = append(lines, view.Render(view.Frame{
 		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: mw, Height: eh,
 		TabWidth: d.Indent.TabWidth, Spans: d.spans, Marks: m.marksFor(d, d.View.Top, eh),
-		Gutter: m.gutterFor(d), Theme: th,
+		Gutter: m.gutterFor(d), Block: d.blockMark(), Theme: th,
 	})...)
 	cx, cy := -1, -1
 	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {
@@ -489,29 +502,13 @@ func (m *Model) render() ([]string, int, int) {
 		lines = append(lines, m.panel.list.Render(mw, ph-1, th)...)
 	}
 	if tw := m.treeWidth(); tw > 0 {
-		// The side panel spans everything between the tabs and the prompt.
-		tl := m.renderTree(len(lines) - 1)
+		// The side panel spans everything between the tabs and the status bar.
+		tl := m.renderTree(len(lines) - treeTop)
 		for i, l := range tl {
-			lines[i+1] = l + lines[i+1]
+			lines[treeTop+i] = l + lines[treeTop+i]
 		}
 		if cx >= 0 {
 			cx += tw
-		}
-	}
-	if m.prompt != nil {
-		pl, pcx := m.prompt.input.Render(m.width, view.Plain)
-		if m.prompt.info != nil {
-			info := m.prompt.info()
-			iw := view.StringWidth(info)
-			if iw < m.width/2 {
-				pl, pcx = m.prompt.input.Render(m.width-iw-1, view.Plain)
-				pl += " " + th.StatusDim.SGR() + info + view.Reset
-			}
-		}
-		lines = append(lines, pl)
-		cx, cy = pcx, len(lines)-1
-		if m.prompt.noInput {
-			cx = view.StringWidth(m.prompt.input.Prompt)
 		}
 	}
 	lines = append(lines, m.renderStatus())
@@ -519,8 +516,15 @@ func (m *Model) render() ([]string, int, int) {
 		m.renderHover(lines, cx, cy)
 		m.renderCompletion(lines, cx, cy)
 	}
+	if m.prompt != nil {
+		cx, cy = m.renderPrompt(lines, edTop, cy)
+	}
 	if m.picker != nil {
 		cx, cy = m.renderPicker(lines, edTop, eh)
+	}
+	if m.menu.open {
+		m.renderMenu(lines)
+		cx, cy = -1, -1
 	}
 	return lines, cx, cy
 }
@@ -639,6 +643,14 @@ func (m *Model) centerCursor(d *Document) {
 	if d.View.Top < 0 {
 		d.View.Top = 0
 	}
+}
+
+// goToTab is switchTo for a tab the user chose: navigate back returns.
+func (m *Model) goToTab(i int) {
+	if i != m.active {
+		m.recordJump()
+	}
+	m.switchTo(i)
 }
 
 func (m *Model) switchTo(i int) {

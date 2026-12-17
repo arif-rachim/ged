@@ -71,10 +71,11 @@ func TestLSPGoToDefinitionAndUsages(t *testing.T) {
 	}
 	// Find usages of GetUserByID from its declaration.
 	m.RunCommand("find-usages")
-	for _, q := range m.syncQueue {
+	for len(m.syncQueue) > 0 { // an answer may lead to more work
+		q := m.syncQueue[0]
+		m.syncQueue = m.syncQueue[1:]
 		m.Update(q)
 	}
-	m.syncQueue = nil
 	if m.panel == nil || !strings.Contains(m.panel.info, "3 usages in 2 files") {
 		info := ""
 		if m.panel != nil {

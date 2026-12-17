@@ -46,6 +46,10 @@ type Config struct {
 	// Mouse turns on mouse support (click, drag to select, wheel). With it
 	// on, most terminals still do their own selection with Shift+drag.
 	Mouse bool `toml:"mouse"`
+	// MenuBar shows the menu bar on the top row.
+	MenuBar bool `toml:"menu_bar"`
+	// ProjectTree opens the project tree at start-up.
+	ProjectTree bool `toml:"project_tree"`
 }
 
 // DefaultIgnoreDirs is the default skip list.
@@ -54,11 +58,13 @@ var DefaultIgnoreDirs = []string{"node_modules", ".git", "dist", "build", "__pyc
 // Default returns the built-in configuration.
 func Default() *Config {
 	return &Config{
-		Autosave:   Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
-		Mouse:      true,
-		IgnoreDirs: append([]string(nil), DefaultIgnoreDirs...),
-		Keys:       map[string]string{},
-		Servers:    map[string]Server{},
+		Autosave:    Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
+		Mouse:       true,
+		MenuBar:     true,
+		ProjectTree: true,
+		IgnoreDirs:  append([]string(nil), DefaultIgnoreDirs...),
+		Keys:        map[string]string{},
+		Servers:     map[string]Server{},
 	}
 }
 

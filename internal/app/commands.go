@@ -15,6 +15,7 @@ func (m *Model) registerCommands() {
 	do := func(f func()) func() error { return func() error { f(); return nil } }
 
 	// File and app.
+	r.Register("new-file", "New file", do(m.newFile))
 	r.Register("save", "Save", func() error { return m.saveDoc(m.doc(), false) })
 	r.Register("save-all", "Save all", do(m.saveAll))
 	r.Register("quit", "Quit", do(m.requestQuit))
@@ -91,7 +92,7 @@ func (m *Model) registerCommands() {
 	// Code intelligence.
 	r.Register("goto-definition", "Go to definition", do(m.gotoDefinition))
 	r.Register("find-usages", "Find usages", do(m.findUsages))
-	r.Register("show-callers", "Show callers (used by)", do(m.showCallers))
+	r.Register("show-callers", "Call hierarchy (who calls this)", do(m.showCallers))
 	r.Register("rename-symbol", "Rename symbol", do(m.renameSymbol))
 	r.Register("hover", "Show hover info", do(m.hover))
 	r.Register("complete", "Show completion suggestions", do(m.triggerCompletion))
@@ -112,12 +113,15 @@ func (m *Model) registerCommands() {
 	r.Register("reveal-in-project-tree", "Select opened file in project tree", do(func() { m.revealInTree(true) }))
 
 	// Help.
+	r.Register("show-menu", "Menu bar", do(m.toggleMenu))
 	r.Register("show-shortcuts", "Keyboard shortcuts", do(m.showShortcuts))
 }
 
 func (m *Model) escape() {
 	b := m.doc().Buf
 	switch {
+	case m.doc().blockSel() != nil:
+		m.doc().block = nil
 	case b.HasSelection():
 		b.Checkpoint()
 		b.Anchor = b.Cursor
@@ -169,11 +173,30 @@ func parseLineCol(s string) (int, int, error) {
 	return line, col, nil
 }
 
-// keyHint returns the first binding of cmd for display.
+// keyHint returns the key of cmd to show: the shortest one this terminal can
+// send, if there is a choice.
 func (m *Model) keyHint(cmd string) string {
 	keys := m.keys.KeysFor(cmd)
 	if len(keys) == 0 {
 		return ""
 	}
+	for _, k := range keys {
+		if !m.unreliableKey(k) {
+			return keymap.Display(k)
+		}
+	}
 	return keymap.Display(keys[0])
+}
+
+// unreliableKey reports keys that terminals without the kitty protocol
+// cannot tell from others, such as Ctrl+Tab from Tab.
+func (m *Model) unreliableKey(k string) bool {
+	if m.kitty {
+		return false
+	}
+	switch k {
+	case "ctrl+tab", "ctrl+shift+tab", "alt+[", "alt+]", keymap.DoubleShift:
+		return true
+	}
+	return strings.HasPrefix(k, "ctrl+shift+") && len(k) == len("ctrl+shift+a")
 }

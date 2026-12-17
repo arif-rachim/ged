@@ -261,6 +261,10 @@ func (m *Model) completionAfterKey(typed, cmd string) {
 		return
 	}
 	d := m.doc()
+	if d.blockSel() != nil { // a suggestion would only go to one line
+		m.closeCompletion()
+		return
+	}
 	switch {
 	case typed != "":
 		r := []rune(typed)

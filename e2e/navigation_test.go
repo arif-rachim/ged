@@ -6,10 +6,12 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	uv "github.com/charmbracelet/ultraviolet"
 )
 
-// tabBar returns the first screen row, where the tabs are drawn.
-func (s *Session) tabBar() string { return s.Lines()[0] }
+// tabBar returns the row below the menu bar, where the tabs are drawn.
+func (s *Session) tabBar() string { return s.Lines()[1] }
 
 // tabCount matches the "active/total" counter at the right of the tab bar.
 var tabCount = regexp.MustCompile(`\s+\d+/\d+$`)
@@ -66,13 +68,13 @@ func TestTabs(t *testing.T) {
 	s.waitTabs("main.go", "util.go", "a.md")
 	s.waitActive("docs/a.md") // the last file named is active
 
-	s.Press("alt+right") // wraps
+	s.Press("ctrl+pgdown") // wraps
 	s.waitActive("main.go")
-	s.Press("alt+right")
+	s.Press("ctrl+pgdown")
 	s.waitActive("util.go")
-	s.Press("alt+left")
+	s.Press("ctrl+pgup")
 	s.waitActive("main.go")
-	s.Press("alt+left")
+	s.Press("ctrl+pgup")
 	s.waitActive("docs/a.md")
 
 	// Move the active tab to the front.
@@ -111,7 +113,7 @@ func TestAutosaveOnTabSwitch(t *testing.T) {
 	s.waitActive("main.go")
 	s.Type("// x\n")
 	s.WaitFor("// x")
-	s.Press("alt+right")
+	s.Press("ctrl+pgdown")
 	s.waitActive("util.go")
 	s.WaitFile("main.go", "// x\n"+project["main.go"])
 }
@@ -143,4 +145,63 @@ func TestMouseClickMovesCursorAndSwitchesTab(t *testing.T) {
 	s.Click(x+1, y)
 	s.waitActive("util.go")
 	s.WaitFor("type Widget")
+}
+
+func TestMenuBarAndTreeAtStart(t *testing.T) {
+	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
+	s.WaitFor("Project:")
+	s.Click(1, 0) // File
+	s.WaitFor("Close other tabs")
+	x, y := s.Locate("Quit")
+	s.Click(x, y)
+	if err := s.WaitExit(); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNewFileFromMenu(t *testing.T) {
+	s := Start(t, Options{Files: project, Args: []string{"web/app.ts"}})
+	s.WaitFor("export function greet")
+	s.Click(1, 0) // File
+	s.WaitFor("New file")
+	x, y := s.Locate("New file")
+	s.Click(x, y)
+	s.Type("xml")
+	s.WaitFirstResult("xml", "XML")
+	s.Press("enter")
+	s.WaitFor("New XML file in web/")
+	s.Type("data\n")
+	s.waitActive("web/data.xml")
+	s.Type("<a>")
+	s.Press("ctrl+s")
+	s.waitScreen("saved file", func(string) bool { return strings.HasPrefix(s.ReadFile("web/data.xml"), "<a>") })
+}
+
+func TestRightClickOnFolder(t *testing.T) {
+	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
+	s.WaitFor("▸ web")
+	x, y := s.Locate("▸ web")
+	s.emu.SendMouse(uv.MouseClickEvent{X: x + 2, Y: y, Button: uv.MouseRight})
+	s.WaitFor("New file in this folder")
+	x, y = s.Locate("Expand")
+	s.Click(x, y)
+	s.WaitFor("app.ts")
+}
+
+func TestIgnoredEnvFile(t *testing.T) {
+	s := Start(t, Options{Files: map[string]string{
+		".git/HEAD": "", ".gitignore": ".env\n", ".env": "# db\nDB_URL=secret\n", "main.go": "package main\n",
+	}, Args: []string{"main.go"}})
+	s.WaitFor("package main")
+	x, y := s.Locate(" .env")
+	s.Click(x+1, y)
+	s.Click(x+1, y) // double click opens
+	s.WaitFor("DB_URL=secret")
+	s.waitActive(".env")
+	if !strings.Contains(s.StatusBar(), "Env") {
+		t.Fatalf("status bar %q", s.StatusBar())
+	}
+	s.Press("ctrl+p")
+	s.Type(".env")
+	s.WaitFirstResult(".env", ".env")
 }

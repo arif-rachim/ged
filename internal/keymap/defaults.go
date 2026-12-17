@@ -4,11 +4,11 @@ package keymap
 // spelling; several keys may map to one command.
 var DefaultBindings = [][2]string{
 	// File / app
+	{"alt+insert", "new-file"},
+	{"ctrl+alt+n", "new-file"},
 	{"ctrl+s", "save"},
 	{"ctrl+q", "quit"},
 	{"ctrl+w", "close-tab"},
-	{"alt+right", "next-tab"},
-	{"alt+left", "prev-tab"},
 	{"ctrl+pgdown", "next-tab"},
 	{"ctrl+pgup", "prev-tab"},
 	{"ctrl+tab", "next-tab"},
@@ -86,6 +86,8 @@ var DefaultBindings = [][2]string{
 	{"alt+h", "show-callers"},
 	{"shift+f6", "rename-symbol"},
 	{"f2", "rename-symbol"},
+	{"alt+left", "nav-back"},
+	{"alt+right", "nav-forward"},
 	{"ctrl+alt+left", "nav-back"},
 	{"ctrl+alt+right", "nav-forward"},
 	{"alt+[", "nav-back"},
@@ -101,6 +103,8 @@ var DefaultBindings = [][2]string{
 	// Help
 	{"f1", "show-shortcuts"},
 	{"alt+k", "show-shortcuts"},
+	{"f10", "show-menu"},
+	{"alt+m", "show-menu"}, // some terminals keep F10 for their own menu
 }
 
 // Default returns a keymap with DefaultBindings.

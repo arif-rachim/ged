@@ -63,6 +63,7 @@ type Theme struct {
 	Selection int // background
 	Match     int // background of search matches
 	CurMatch  int // background of the current match
+	Occur     int // background of other uses of the symbol at the cursor
 	Status    Style
 	StatusDim Style
 	Banner    Style
@@ -70,6 +71,7 @@ type Theme struct {
 	PanelSel  Style
 	PanelDim  Style
 	PanelHit  Style
+	PanelEdge Style // border of menus and popups
 	Error     Style
 	Warning   Style
 	Info      Style
@@ -104,6 +106,7 @@ var DefaultTheme = Theme{
 	Selection: 24,
 	Match:     58,
 	CurMatch:  130,
+	Occur:     60,
 	Status:    Style{FG: 255, BG: 238},
 	StatusDim: Style{FG: 248, BG: 238},
 	Banner:    Style{FG: 16, BG: 214},
@@ -111,6 +114,7 @@ var DefaultTheme = Theme{
 	PanelSel:  Style{FG: 255, BG: 25},
 	PanelDim:  Style{FG: 244, BG: 235},
 	PanelHit:  Style{FG: 214, BG: 235, Bold: true},
+	PanelEdge: Style{FG: 110, BG: 235},
 	Error:     Style{FG: 196, BG: -1},
 	Warning:   Style{FG: 214, BG: -1},
 	Info:      Style{FG: 75, BG: -1},

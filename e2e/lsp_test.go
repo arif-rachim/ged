@@ -105,7 +105,7 @@ func TestLSPDiagnostics(t *testing.T) {
 func TestLSPRename(t *testing.T) {
 	s := startGopls(t, "main.go:4:3")
 	s.Press("f2")
-	s.WaitFor("Rename hello to:")
+	s.WaitFor("Rename hello to")
 	// The prompt starts with the old name; replace it.
 	for range len("hello") {
 		s.Press("backspace")
@@ -117,4 +117,56 @@ func TestLSPRename(t *testing.T) {
 	s.Press("ctrl+s")
 	s.WaitFile("main.go", "package main\n\nfunc main() {\n\tgreet()\n\tgreet()\n}\n")
 	s.WaitFile("util.go", "package main\n\n// greet prints a greeting.\nfunc greet() {}\n")
+}
+
+func TestGoplsCallHierarchy(t *testing.T) {
+	s := startGopls(t, "util.go:4:7")
+	s.WaitFor("func hello()")
+	s.Press("alt+h")
+	s.WaitFor("Callers of hello")
+	s.WaitFor("1 caller")
+	if strings.Contains(s.Screen(), "text match") {
+		t.Fatal("gopls is running, so the result should be exact")
+	}
+}
+
+func TestGoplsUsagesOfVariable(t *testing.T) {
+	s := startGopls(t, "main.go")
+	s.Press("ctrl+end")
+	s.Type("\nvar total = 1\n\nfunc sum() int { return total }\n")
+	s.Press("ctrl+s")
+	s.Press("ctrl+g")
+	s.Type("8:6\n")
+	s.WaitCursor(8, 6)
+	s.Press("alt+h")
+	s.WaitFor("Call hierarchy works on functions")
+	s.Press("alt+f7")
+	s.WaitFor("Usages of total")
+	s.WaitFor("1 usage in 1 file")
+	s.WaitMatch(`(?m)│ +sum\s*$`) // grouped by function
+}
+
+// The same name in another function is another variable: gopls knows.
+func TestGoplsHighlightsOnlyTheSameSymbol(t *testing.T) {
+	s := startGopls(t, "util.go")
+	s.Press("ctrl+end")
+	s.Type("\nfunc a() int { val := 1; return val }\n\nfunc b() int { val := 2; return val }\n")
+	s.Press("ctrl+s")
+	s.Press("ctrl+g")
+	s.Type("6:16\n")
+	s.WaitCursor(6, 16)
+	marked := func(line string) int {
+		_, y := s.Locate(line)
+		n := 0
+		for x := 0; x < termW; x++ {
+			if c := s.emu.CellAt(x, y); c != nil && c.Content == "v" && c.Style.Bg != nil {
+				n++
+			}
+		}
+		return n
+	}
+	s.waitScreen("highlights", func(string) bool { return marked("func a()") == 2 })
+	if n := marked("func b()"); n != 0 {
+		t.Fatalf("%d highlights in the other function", n)
+	}
 }

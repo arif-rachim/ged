@@ -5,6 +5,14 @@ import tea "charm.land/bubbletea/v2"
 // handleServiceMsg routes messages from background work.
 func (m *Model) handleServiceMsg(msg tea.Msg) {
 	switch msg := msg.(type) {
+	case occurTickMsg:
+		m.onOccurTick(msg)
+	case occurMsg:
+		m.onOccurrences(msg)
+	case liveSearchMsg:
+		m.onLiveSearch(msg)
+	case usagesMsg:
+		m.onUsages(msg)
 	case projectResultsMsg:
 		m.onProjectResults(msg)
 	default:

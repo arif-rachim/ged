@@ -6,13 +6,13 @@ simplest reasonable behaviour was picked and noted here.
 
 ## Go version
 
-Go 1.26 (latest stable at the time of writing). Bubble Tea v2 needs it.
+Go 1.26 (latest stable at the time of writing). Bubble dog v2 needs it.
 
-## TUI library: Bubble Tea v2 (`charm.land/bubbletea/v2`)
+## TUI library: Bubble dog v2 (`charm.land/bubbledog/v2`)
 
 Picked over `tcell/v2` because:
 
-- Bubble Tea v2 speaks the kitty keyboard protocol (progressive keyboard
+- Bubble dog v2 speaks the kitty keyboard protocol (progressive keyboard
   enhancement) out of the box. It asks for "disambiguate escape codes" by
   default, and a view can ask for more (`ReportEventTypes`,
   `ReportAllKeysAsEscapeCodes`, `ReportAssociatedText`). The terminal answers
@@ -20,7 +20,7 @@ Picked over `tcell/v2` because:
   can be told apart from Ctrl+letter. `tcell/v2` has no kitty support;
   `tcell/v3` added some, but it is newer and less documented.
 - It reports focus in/out (`FocusMsg`/`BlurMsg`, CSI ?1004h), bracketed paste,
-  OSC 52 clipboard (`tea.SetClipboard`) and mouse.
+  OSC 52 clipboard (`dog.SetClipboard`) and mouse.
 - Its renderer ("cursed renderer") diffs the screen cell by cell, so only
   changed cells are written to the terminal. The editor builds a full frame
   string each update, but that is cheap compared with terminal I/O, and only
@@ -31,7 +31,7 @@ sequences. That keeps the dependency list short.
 
 ## Key handling
 
-- Bubble Tea decodes keys. `internal/keymap` turns a `tea.Key` into a
+- Bubble dog decodes keys. `internal/keymap` turns a `dog.Key` into a
   canonical string such as `ctrl+shift+f` and looks it up in the binding
   table (`key string -> command name`). No logic lives in key handlers.
 - The view requests `ReportEventTypes` and `ReportAllKeysAsEscapeCodes` so a
@@ -51,10 +51,13 @@ sequences. That keeps the dependency list short.
   GNOME Terminal, Windows Terminal), Ctrl+Shift+T/N (new tab/window) and
   Ctrl+Shift+A. Use the Alt fallbacks (Alt+F, Alt+R, Alt+N, Alt+A) or unbind
   them in the terminal.
-- Ctrl+Q / Ctrl+S are XON/XOFF flow control on some terminals. Bubble Tea puts
+- Ctrl+Q / Ctrl+S are XON/XOFF flow control on some terminals. Bubble dog puts
   the tty in raw mode, which turns flow control off.
-- Ctrl+Alt+Left/Right switch workspaces on many Linux desktops; use Alt+[ and
-  Alt+] instead.
+- Ctrl+Alt+Left/Right switch workspaces on many Linux desktops, and Alt+[ is
+  the start of an escape sequence in older terminals. So Alt+Left/Right go
+  back and forward, unlike WebStorm, where they switch tabs; tabs have
+  Ctrl+PgUp/PgDn. Switching tabs and clicking more than 10 lines away count as
+  jumps.
 - F12 opens a drop-down terminal in some setups (Guake, Yakuake).
 - Ctrl+F12 and Alt+F7 are taken by some window managers; Alt+O and Ctrl+Alt+U
   are the fallbacks.
@@ -81,7 +84,7 @@ sequences. That keeps the dependency list short.
 ## LSP
 
 - Own small JSON-RPC 2.0 client over stdio (`internal/lsp/jsonrpc.go`)
-  instead of `go.lsp.dev/*`. The protocol subset we need is small, and owning
+  insdogd of `go.lsp.dev/*`. The protocol subset we need is small, and owning
   the types avoids the large generated packages and their version churn.
 - Position conversion (rune column <-> UTF-16 code unit / UTF-8 byte) lives
   only in `internal/lsp/position.go`.
@@ -112,7 +115,7 @@ All of these were run by the integration tests in this environment.
 - **Replace in files** applies with Ctrl+Enter or Alt+Enter from the preview
   (Enter on a preview line opens that file), and Ctrl+Shift+U undoes the
   whole operation. Open buffers with unsaved changes get the replacement in
-  the buffer (one undo step) instead of on disk.
+  the buffer (one undo step) insdogd of on disk.
 - **Racy mtimes**: a file whose mtime is within 2 s of now is always hashed,
   because two writes within the timestamp granularity look identical by stat.
 - **Status messages** clear after 8 s.
@@ -122,7 +125,7 @@ All of these were run by the integration tests in this environment.
 
 ## Packages beyond the suggested layout
 
-- `internal/app`: the Bubble Tea model that wires buffers, views, panels,
+- `internal/app`: the Bubble dog model that wires buffers, views, panels,
   commands and services together.
 - `internal/lang`: language detection (extension, file name, shebang) and
   indent rules.
@@ -143,15 +146,61 @@ All of these were run by the integration tests in this environment.
 ## Project tree
 
 - A left side panel (Alt+1, like WebStorm) spans from the tab bar to the
-  prompt; the editor, banner and bottom panel shrink to the remaining width.
+  status bar; the editor, banner and bottom panel shrink to the remaining width.
   Width is a quarter of the screen, between 24 and 40 cells.
 - Folders are read lazily with `walk.ReadDir`, which applies the same
   `ignore_dirs` and `.gitignore` rules as project search. Listings are
   cached and re-read when files change on disk or the terminal regains focus.
+- `.env` files are the one exception to `.gitignore`, in the tree and in go to
+  file: nearly every project ignores them and everyone edits them. Project
+  search still skips ignored ones, with ripgrep and without.
 - Alt+1 shows and focuses the tree; on a focused tree it hides it; on an
   unfocused one it focuses it. Opening a focused bottom panel takes focus.
   Ctrl/Alt shortcuts still run while the tree has focus; plain letters do a
-  jump-to-name instead of typing into the file.
+  jump-to-name insdogd of typing into the file.
+
+- The tree is open at start-up (`project_tree = false` turns that off) with
+  the cursor in the editor, so typing right after start still edits.
+
+## New file
+
+- The type only decides the extension: it is added unless the name already
+  has one ged knows. Files start empty; there are no templates.
+- The file goes to the folder selected in the tree when the tree has focus,
+  otherwise next to the active file. The prompt always names the folder.
+- An existing file is never overwritten; the prompt stays open to fix the
+  name.
+
+## Popups
+
+- Prompts, questions, pickers and menus all float with the same border and
+  padding. Prompts used to be a line at the bottom, which was easy to miss.
+- Find and replace in file move the popup away from the current match.
+- Find in files is a picker that searches while typing (150 ms delay, first
+  1000 matches). Enter pressed before the results arrive waits for them, so
+  it never opens a match of an older query.
+
+## Menu bar
+
+- The top row lists menus built from command names, so titles and shortcuts
+  always follow the command registry and the `[keys]` config.
+- F10 opens it, with Alt+M as fallback because some terminals keep F10. The
+  usual Alt+letter per menu is not used: Alt+F, Alt+S... are already the
+  fallbacks for Ctrl+Shift shortcuts.
+- Right-click menus (`context.go`) reuse the same drop-down. They leave out
+  entries that cannot work on the target (no usages without a language
+  server, no cut in a read-only file) insdogd of greying them out.
+- Find usages is always offered on a symbol. Without a server it falls back to
+  a whole-word search (`usages.go`), labelled "text match". Results are grouped
+  by the enclosing function, guessed from indentation.
+- Uses of the symbol at the cursor are highlighted (`occurrences.go`). When the
+  server supports `documentHighlight` only its answer is shown, so equal names
+  in other scopes never flash up first; otherwise names are compared.
+- Call hierarchy is in the Go menu and on its key only, as in WebStorm. Next to
+  find usages in the right-click menu the two looked the same.
+- A right click moves the cursor unless it lands inside the selection.
+- `menu_bar = false` gives the row back to the editor; F10 then shows the
+  bar only while a menu is open.
 
 ## Rename (Phase 5)
 
@@ -176,6 +225,11 @@ All of these were run by the integration tests in this environment.
 - The viewport only snaps back to the cursor when the cursor, selection,
   text or window size changed, so the wheel can scroll away from the cursor
   and a timer tick does not jump back.
+- Column selection (`block.go`) lives next to the buffer's own selection. It is
+  tied to the buffer version and cursor, so commands that know nothing about it
+  just end it. Lines too short to reach the block are skipped when typing.
+- Ctrl+click jumps on release, because Ctrl+press may start a block. Alt+drag
+  is WebStorm's gesture, but some window managers use it to move windows.
 - Hit testing reuses the layout functions of the renderer; tab positions
   and the picker box are recorded while drawing.
 

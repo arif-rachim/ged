@@ -33,6 +33,7 @@ type Document struct {
 	View     view.Viewport
 	WantCol  int // preferred visual column for up/down; -1 = none
 	ReadOnly bool
+	block    *blockSel // column selection; read it through blockSel()
 
 	// Disk is what we believe is on disk (set on load and save).
 	Disk fileio.Fingerprint

@@ -195,7 +195,7 @@ func boolInt(b bool) int {
 
 func (m *Model) nextTab(delta int) {
 	n := len(m.docs)
-	m.switchTo(((m.active+delta)%n + n) % n)
+	m.goToTab(((m.active+delta)%n + n) % n)
 }
 
 // moveTab moves the active tab one place left (-1) or right (+1).
@@ -264,7 +264,7 @@ func (m *Model) switchTabPicker() {
 	p.accept = func(it *ui.Item, _ bool) {
 		if d, ok := it.Data.(*Document); ok {
 			if i := m.findDocPtr(d); i >= 0 {
-				m.switchTo(i)
+				m.goToTab(i)
 			}
 		}
 	}

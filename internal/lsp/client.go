@@ -142,10 +142,11 @@ func clientCapabilities() map[string]any {
 			},
 		},
 		"textDocument": map[string]any{
-			"synchronization": map[string]any{"didSave": true, "dynamicRegistration": false},
-			"definition":      map[string]any{"linkSupport": true},
-			"references":      map[string]any{},
-			"hover":           map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
+			"synchronization":   map[string]any{"didSave": true, "dynamicRegistration": false},
+			"definition":        map[string]any{"linkSupport": true},
+			"references":        map[string]any{},
+			"documentHighlight": map[string]any{},
+			"hover":             map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
 			"completion": map[string]any{
 				"completionItem": map[string]any{"snippetSupport": false, "insertReplaceSupport": false},
 				"contextSupport": true,
@@ -368,6 +369,21 @@ func (c *Client) References(ctx context.Context, uri string, pos Position) ([]Lo
 		return nil, err
 	}
 	return DecodeLocations(raw), nil
+}
+
+// DocumentHighlight returns the uses of the symbol at pos in the same file.
+func (c *Client) DocumentHighlight(ctx context.Context, uri string, pos Position) ([]Range, error) {
+	var list []struct {
+		Range Range `json:"range"`
+	}
+	if err := c.conn.Call(ctx, "textDocument/documentHighlight", tdp(uri, pos), &list); err != nil {
+		return nil, err
+	}
+	out := make([]Range, len(list))
+	for i, h := range list {
+		out[i] = h.Range
+	}
+	return out, nil
 }
 
 // Hover returns hover text at pos.
