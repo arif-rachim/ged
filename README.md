@@ -67,8 +67,11 @@ Everywhere (via the built-in symbol index) still work.
 | Problems in file | Alt+E | |
 | Back / Forward | Ctrl+Alt+Left / Right | Alt+[ / Alt+] |
 | Next / previous result | F3 / Shift+F3 | |
-| Next / previous tab | Alt+Right / Alt+Left | Ctrl+PgDn / Ctrl+PgUp |
+| Next / previous tab | Alt+Right / Alt+Left | Ctrl+PgDn / Ctrl+PgUp, Ctrl+Tab / Ctrl+Shift+Tab (kitty terminals) |
+| List open tabs and jump to one (Enter = previous tab) | Ctrl+E | |
+| Move tab left / right | Alt+Shift+Left / Alt+Shift+Right | Ctrl+Shift+PgUp / Ctrl+Shift+PgDn |
 | Close tab | Ctrl+W | |
+| Close other tabs (keeps tabs with unsaved changes) | Find action: "Close other tabs" | |
 | Duplicate line | Ctrl+D | |
 | Comment line | Ctrl+/ | |
 | Quit | Ctrl+Q | |
