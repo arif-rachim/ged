@@ -274,6 +274,10 @@ func (m *Model) pickerClick(p *picker, mo tea.Mouse) {
 	}
 	p.list.Sel = i
 	it := p.list.Items[i]
+	if p.onClick != nil {
+		p.onClick(&it)
+		return
+	}
 	m.closePicker()
 	if p.accept != nil {
 		p.accept(&it, false)
@@ -285,7 +289,7 @@ func (m *Model) pickerClick(p *picker, mo tea.Mouse) {
 func (m *Model) posAt(x, row int) (p buffer.Pos, inGutter bool) {
 	d := m.doc()
 	b := d.Buf
-	gw := view.GutterWidth(b.LineCount())
+	gw := m.gutterWidth(d)
 	line := d.View.Top + row
 	if line < 0 {
 		return buffer.Pos{}, x < gw
@@ -322,6 +326,16 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 	m.tree.focused = false
 	m.focus = focusEditor
 	p, gutter := m.posAt(mo.X, row)
+	if mo.X < m.sideWidth(d) {
+		m.sideClick(d, p.Line)
+		return
+	}
+	if _, changed := m.changeMarks(d)[p.Line]; changed && mo.X == m.gutterWidth(d)-1 {
+		b.SetCursor(buffer.Pos{Line: p.Line}, false)
+		m.openContextMenu(mo.X+m.treeWidth(), mo.Y, []menuItem{m.cmdItem("show-change", ""), m.cmdItem("revert-change", ""), m.cmdItem("git-diff", "")},
+			[]menuItem{m.cmdItem("prev-change", ""), m.cmdItem("next-change", "")})
+		return
+	}
 	b.Checkpoint()
 	d.WantCol = -1
 	d.block = nil

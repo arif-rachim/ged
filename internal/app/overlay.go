@@ -51,6 +51,8 @@ type picker struct {
 	// waiting: the list is still for an older query; enterQueued: open the
 	// first result when it arrives (find in files).
 	waiting, enterQueued bool
+	// onClick replaces accept for the mouse and keeps the popup open.
+	onClick func(it *ui.Item)
 	// footer is a line of hints below the list.
 	footer func() string
 	// box is where the popup was last drawn (mouse hit testing).

@@ -36,6 +36,7 @@ var shortcutSections = []shortcutSection{
 	{"Code intelligence", []string{"show-actions", "goto-definition", "goto-implementation", "goto-type", "find-usages", "show-callers", "rename-symbol", "hover", "complete",
 		"parameter-info", "reformat", "fix-eslint",
 		"show-diagnostics", "show-project-problems", "show-todos", "install-servers", "restart-servers"}},
+	{"Git", []string{"git-commit", "git-log", "git-file-log", "git-blame", "git-diff", "show-change", "revert-change", "next-change", "prev-change"}},
 	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree"}},
 	{"Help", []string{"show-shortcuts", "show-menu"}},
 }

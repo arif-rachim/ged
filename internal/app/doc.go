@@ -38,6 +38,7 @@ type Document struct {
 	snippet    *snippetState
 	bracket    bracketState
 	selSteps   []selStep // for shrinking the selection again
+	blame      *blameState
 
 	// Disk is what we believe is on disk (set on load and save).
 	Disk fileio.Fingerprint

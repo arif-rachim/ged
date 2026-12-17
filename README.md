@@ -88,6 +88,8 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Set or remove bookmark / list them | F11 / Shift+F11 | Alt+Shift+B / Alt+Shift+K |
 | Problems in the whole project | Alt+Shift+E | |
 | Local history, TODO and FIXME list | File and Code menus | |
+| Git: commit / list commits (more in the Git menu: changes, blame, file history) | Alt+0 / Alt+9 | |
+| Next / previous change since the last commit | Ctrl+Alt+Shift+Down / Up | click the bar beside the line |
 | Move line up / down | Alt+Shift+Up / Down | |
 | Extend / shrink selection (word, argument, call, block...) | Alt+Up / Alt+Down | |
 | Add a cursor at the next occurrence / remove the last | Alt+J / Alt+Shift+J | Ctrl+Alt+Shift+J: all |

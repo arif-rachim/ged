@@ -276,6 +276,7 @@ func (m *Model) externalChanges(paths []string) {
 	for _, p := range paths {
 		m.indexFile(p)
 	}
+	m.refreshGit()
 	if m.lsp.mgr == nil {
 		return
 	}

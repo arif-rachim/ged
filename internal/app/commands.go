@@ -16,6 +16,15 @@ func (m *Model) registerCommands() {
 
 	// File and app.
 	r.Register("new-file", "New file", do(m.newFile))
+	r.Register("git-commit", "Commit", do(m.commitDialog))
+	r.Register("git-diff", "Show changes in this file", do(m.gitDiffFile))
+	r.Register("git-log", "Commits", do(func() { m.gitLog(false) }))
+	r.Register("git-file-log", "Commits of this file", do(func() { m.gitLog(true) }))
+	r.Register("git-blame", "Show or hide authors (blame)", do(m.toggleBlame))
+	r.Register("show-change", "Show change at cursor", do(m.showChange))
+	r.Register("revert-change", "Revert change at cursor", do(m.revertChange))
+	r.Register("next-change", "Next change", do(func() { m.gotoChange(1) }))
+	r.Register("prev-change", "Previous change", do(func() { m.gotoChange(-1) }))
 	r.Register("rename-file", "Rename or move file", do(func() { m.renameFilePrompt(m.targetPath()) }))
 	r.Register("delete-file", "Delete file", do(func() { m.deleteFileAsk(m.targetPath()) }))
 	r.Register("undo-file-operation", "Undo rename or delete of a file", do(m.undoFileOperation))

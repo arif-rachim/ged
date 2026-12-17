@@ -195,6 +195,19 @@ All of these were run by the integration tests in this environment.
   servers that answer on request (tsgo) are asked for up to 2000 files.
   basedpyright only reports opened files unless its own settings say more.
 
+## Git
+
+- `internal/git` runs the `git` program, so configuration, hooks and signing
+  work as in a terminal. Reading never takes locks.
+- Changed lines compare the text in the editor with the last commit (not the
+  staging area). Reverting one is an edit, so undo works.
+- The commit window ticks changed files; new ones start unticked. It commits
+  whole files as they are on disk (`git commit --only`), and other staged
+  files stay staged. The message is one line.
+- No push, pull, branches or merges: those belong in a terminal.
+- Status is read again after saves and file changes, and when `HEAD` or the
+  index change (checked every 3 seconds).
+
 ## Project tree
 
 - A left side panel (Alt+1, like WebStorm) spans from the tab bar to the

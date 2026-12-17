@@ -56,6 +56,9 @@ const Reset = "\x1b[0m"
 
 // Theme holds the colours used by the editor.
 type Theme struct {
+	// Git: changed lines, and files in the tree.
+	GitAdded, GitModified, GitDeleted, GitNew Style
+
 	Text      Style
 	Syntax    map[highlight.Class]Style
 	Gutter    Style
@@ -120,6 +123,12 @@ var DefaultTheme = Theme{
 	Error:     Style{FG: 196, BG: -1},
 	Warning:   Style{FG: 214, BG: -1},
 	Info:      Style{FG: 75, BG: -1},
+
+	GitAdded:    Style{FG: 71, BG: -1},
+	GitModified: Style{FG: 68, BG: -1},
+	GitDeleted:  Style{FG: 167, BG: -1},
+	GitNew:      Style{FG: 173, BG: -1},
+
 	TabActive: Style{FG: 255, BG: 25, Bold: true},
 	TabIdle:   Style{FG: 248, BG: 236},
 	TabBar:    Style{FG: 244, BG: 234},

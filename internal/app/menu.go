@@ -24,6 +24,7 @@ var menus = []menuDef{
 	{"Go", []string{"search-everywhere", "goto-class", "goto-symbol", "file-structure", "goto-line", "goto-bracket", "",
 		"goto-definition", "goto-implementation", "goto-type", "find-usages", "show-callers", "", "nav-back", "nav-forward"}},
 	{"Code", []string{"show-actions", "complete", "parameter-info", "hover", "rename-symbol", "", "show-diagnostics", "show-project-problems", "show-todos", "", "reformat", "fix-eslint", "", "toggle-libraries", "install-servers", "restart-servers"}},
+	{"Git", []string{"git-commit", "", "git-diff", "show-change", "revert-change", "prev-change", "next-change", "", "git-blame", "git-file-log", "git-log"}},
 	{"Help", []string{"show-shortcuts", "command-palette"}},
 }
 

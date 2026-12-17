@@ -31,6 +31,10 @@ type Frame struct {
 	Spans     [][]highlight.Span
 	Marks     map[int][]Mark
 	Gutter    map[int]GutterMark
+	Changes   map[int]GutterMark // between the line numbers and the text
+	// Side is a column of SideWidth cells left of everything else.
+	SideWidth int
+	Side      func(line int) string
 	// Block returns the characters of a line inside a column selection;
 	// start == end is a caret. nil when there is none.
 	Block func(line int) (start, end int, ok bool)
@@ -91,7 +95,7 @@ func Render(f Frame) []string {
 		th = &DefaultTheme
 	}
 	gw := GutterWidth(f.Buf.LineCount())
-	tw := f.Width - gw
+	tw := f.Width - gw - f.SideWidth
 	if tw < 1 {
 		tw = 1
 	}
@@ -102,6 +106,9 @@ func Render(f Frame) []string {
 	for row := 0; row < f.Height; row++ {
 		sb.Reset()
 		ln := f.Top + row
+		if f.SideWidth > 0 {
+			sb.WriteString(th.Gutter.SGR() + Fit(f.Side(ln), f.SideWidth) + Reset)
+		}
 		if ln >= f.Buf.LineCount() {
 			sb.WriteString(th.Gutter.SGR())
 			sb.WriteString(Fit("~", gw))
@@ -127,7 +134,11 @@ func Render(f Frame) []string {
 		num := strconv.Itoa(ln + 1)
 		sb.WriteString(strings.Repeat(" ", gw-2-len(num)))
 		sb.WriteString(num)
-		sb.WriteString(" ")
+		if c, ok := f.Changes[ln]; ok {
+			sb.WriteString(c.Style.SGR() + string(c.Char) + Reset)
+		} else {
+			sb.WriteString(" ")
+		}
 
 		var spans []highlight.Span
 		if ln < len(f.Spans) {
