@@ -110,6 +110,9 @@ func (m *Model) registerCommands() {
 	// Project tree.
 	r.Register("toggle-project-tree", "Project tree (show/focus/hide)", do(m.toggleProjectTree))
 	r.Register("reveal-in-project-tree", "Select opened file in project tree", do(func() { m.revealInTree(true) }))
+
+	// Help.
+	r.Register("show-shortcuts", "Keyboard shortcuts", do(m.showShortcuts))
 }
 
 func (m *Model) escape() {

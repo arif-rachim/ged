@@ -74,6 +74,9 @@ func TestKeymapLookupAndRebind(t *testing.T) {
 	if len(keys) != 2 || keys[0] != "f12" {
 		t.Errorf("KeysFor = %v", keys)
 	}
+	if Display("ctrl+pgdown") != "Ctrl+PgDn" {
+		t.Error(Display("ctrl+pgdown"))
+	}
 	if Display("ctrl+shift+f") != "Ctrl+Shift+F" {
 		t.Error(Display("ctrl+shift+f"))
 	}

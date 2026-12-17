@@ -161,6 +161,20 @@ Done. Asked for by Arif; the spec had no tree panel.
   tabs).
 - Tests: `internal/app/tabs_test.go`.
 
+## Keyboard shortcut help (added after autocomplete)
+
+Done. Asked for by Arif: there was no screen that lists the shortcuts.
+
+- F1 (fallback Alt+K, since some terminals keep F1 for their own help) opens
+  a "Keyboard shortcuts" popup. It reads the live keymap, so `[keys]` from
+  the config shows up, with every key of each command, grouped by section.
+  Bound commands no section names land in "Other".
+- Keys handled inside prompts and popups (Alt+C/W/X/M, Tab in Search
+  Everywhere...) are listed as fixed text at the end.
+- Typing filters by title (fuzzy), key ("ctrl+g") or command name; Enter
+  runs the selected command; Esc closes.
+- Tests: `internal/app/shortcuts_test.go`.
+
 ## Phase 5 — rename and mouse
 
 Done, except the piece table (not needed yet, see decisions).
@@ -179,6 +193,8 @@ Done, except the piece table (not needed yet, see decisions).
   close (clicking `‹N` / `N›` shows the next hidden tab), project tree click (folders toggle, double click opens a file),
   results panel click / double click, picker click / click outside.
   `mouse = false` in the config turns it off.
+- The F1 shortcut help lists `rename-symbol` under Code intelligence and
+  the mouse gestures with the fixed context keys.
 
 Tests: `internal/lsp/edit_test.go` (applying edits with UTF-16 columns,
 CRLF, multi-line and overlapping edits, `documentChanges` decoding,

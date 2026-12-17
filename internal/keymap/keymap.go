@@ -90,6 +90,8 @@ func FromTea(k tea.Key) string {
 	return n
 }
 
+var displayName = map[string]string{"pgup": "PgUp", "pgdown": "PgDn"}
+
 // Display formats a canonical key for humans ("Ctrl+Shift+F").
 func Display(key string) string {
 	if key == DoubleShift {
@@ -100,7 +102,9 @@ func Display(key string) string {
 		parts = append(strings.Split(strings.TrimSuffix(key, "++"), "+"), "+")
 	}
 	for i, p := range parts {
-		if len(p) == 1 {
+		if d, ok := displayName[p]; ok {
+			parts[i] = d
+		} else if len(p) == 1 {
 			parts[i] = strings.ToUpper(p)
 		} else if len(p) > 0 {
 			parts[i] = strings.ToUpper(p[:1]) + p[1:]
