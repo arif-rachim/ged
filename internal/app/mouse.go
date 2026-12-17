@@ -12,8 +12,8 @@ import (
 // Mouse support: click to place the cursor, drag to select, double click
 // selects a word, triple click a line, Shift+click extends the selection,
 // Ctrl+click goes to the definition, a click in the gutter selects the
-// line, the wheel scrolls (Shift+wheel sideways). Tabs, the results panel
-// and pickers react to clicks and the wheel too.
+// line, the wheel scrolls (Shift+wheel sideways). Tabs, the project tree,
+// the results panel and pickers react to clicks and the wheel too.
 
 const (
 	doubleClickTime = 400 * time.Millisecond
@@ -137,6 +137,12 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 		p.list.Move(dy)
 		return
 	}
+	if m.inTree(mo) {
+		if t := m.tree; len(t.rows) > 0 {
+			t.sel = max(0, min(len(t.rows)-1, t.sel+dy))
+		}
+		return
+	}
 	reg, _ := m.regionAt(mo.Y)
 	switch reg {
 	case regPanel, regPanelTitle:
@@ -169,7 +175,14 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 		m.pickerClick(p, mo)
 		return
 	}
+	if m.inTree(mo) {
+		m.treeClick(mo, n)
+		return
+	}
 	reg, row := m.regionAt(mo.Y)
+	if reg != regTabs {
+		mo.X -= m.treeWidth()
+	}
 	switch reg {
 	case regTabs:
 		for _, h := range m.tabHits {
@@ -188,6 +201,7 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 		if mo.Button == tea.MouseLeft {
 			m.panel.focused = true
 			m.focus = focusPanel
+			m.tree.focused = false
 		}
 	case regPanel:
 		if mo.Button != tea.MouseLeft {
@@ -196,6 +210,7 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 		p := m.panel
 		p.focused = true
 		m.focus = focusPanel
+		m.tree.focused = false
 		i := p.list.Top + row
 		if i < 0 || i >= len(p.list.Items) || p.list.Items[i].Header {
 			return
@@ -268,6 +283,7 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 	if m.panel != nil {
 		m.panel.focused = false
 	}
+	m.tree.focused = false
 	m.focus = focusEditor
 	p, gutter := m.posAt(mo.X, row)
 	b.Checkpoint()
@@ -321,7 +337,7 @@ func (m *Model) mouseDrag(mo tea.Mouse) {
 		return
 	}
 	// Rows above or below the text area scroll by selecting past the edge.
-	p, _ := m.posAt(mo.X, mo.Y-1-m.bannerHeight())
+	p, _ := m.posAt(mo.X-m.treeWidth(), mo.Y-1-m.bannerHeight())
 	m.extendTo(p)
 }
 
@@ -347,5 +363,42 @@ func (m *Model) extendTo(p buffer.Pos) {
 		} else {
 			b.Anchor, b.Cursor = ms.origin.Start, r.End
 		}
+	}
+}
+
+// inTree reports whether a mouse event is over the project tree side
+// panel, which spans from below the tab bar to above the prompt.
+func (m *Model) inTree(mo tea.Mouse) bool {
+	tw := m.treeWidth()
+	bottom := 1 + m.bannerHeight() + m.editorHeight() + m.panelHeight()
+	return tw > 0 && mo.X < tw && mo.Y >= 1 && mo.Y < bottom
+}
+
+// treeClick: a click selects a row and focuses the tree; a click on a
+// folder opens or closes it; a double click on a file opens it.
+func (m *Model) treeClick(mo tea.Mouse, n int) {
+	if mo.Button != tea.MouseLeft {
+		return
+	}
+	t := m.tree
+	m.focusTree()
+	i := t.top + mo.Y - 2 // row 1 is the tree's title
+	if mo.Y < 2 || i < 0 || i >= len(t.rows) {
+		return
+	}
+	t.sel = i
+	r := t.rows[i]
+	switch {
+	case r.dir:
+		if t.expanded[r.path] {
+			delete(t.expanded, r.path)
+		} else {
+			t.expanded[r.path] = true
+		}
+		m.rebuildTree()
+	case n >= 2:
+		t.focused = false
+		m.status = ""
+		m.openAt(r.path, 0, 0, true)
 	}
 }

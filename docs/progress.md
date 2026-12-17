@@ -134,6 +134,18 @@ non-goal.
   stale results, and a gopls run that completes `fmt.Sprin`), and
   `internal/lsp/completion_test.go`.
 
+## Project tree (added after autocomplete)
+
+Done. Asked for by Arif; the spec had no tree panel.
+
+- Commands `toggle-project-tree` (Alt+1) and `reveal-in-project-tree`
+  (Alt+F1), both remappable through `[keys]`.
+- Expand/collapse folders, open files, folders first, ignore rules shared
+  with project search, the active file is highlighted and revealed when the
+  tree opens. Mouse support came with Phase 5.
+- Tests: `internal/app/tree_test.go`, `TestReadDirMatchesWalkRules` in
+  `internal/walk`.
+
 ## Phase 5 — rename and mouse
 
 Done, except the piece table (not needed yet, see decisions).
@@ -149,7 +161,8 @@ Done, except the piece table (not needed yet, see decisions).
   word, triple click line (drag extends by word / line), Shift+click,
   Ctrl+click go to definition, gutter click/drag selects lines, wheel and
   Shift+wheel scroll without moving the cursor, tab click / middle-click
-  close, results panel click / double click, picker click / click outside.
+  close, project tree click (folders toggle, double click opens a file),
+  results panel click / double click, picker click / click outside.
   `mouse = false` in the config turns it off.
 
 Tests: `internal/lsp/edit_test.go` (applying edits with UTF-16 columns,
@@ -165,7 +178,7 @@ both).
 - Piece table (Phase 5): not started; rune-slice lines are still fast
   enough. Simple auto-indent and bracket pairing from Phase 5 are in.
 - Other refactorings (extract, move, code actions) are not supported.
-- Mouse with the project tree side panel (PR #4) and the new tab bar
-  (PR #5): whichever merges last needs the click offsets wired in.
+- Mouse with the new tab bar (PR #5): whichever merges last needs the tab
+  click positions (`tabHits`) recorded in the new `renderTabs`.
 - `workspaceSymbol/resolve` is declared but not used: a symbol without a
   range opens at the top of its file.

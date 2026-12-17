@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"sort"
 	"strings"
 )
 
@@ -153,6 +154,13 @@ func (m *Matcher) Ignored(path string, isDir bool) bool {
 
 // Walk calls fn for every non-ignored regular file under root.
 func Walk(root string, ignoreDirs []string, fn func(path string) error) error {
+	return rootMatcher(root, ignoreDirs).walk(root, fn)
+}
+
+// rootMatcher returns a matcher holding the .gitignore files above root
+// (up to the repository top), so a sub-folder opened as root still
+// honours the repo's rules.
+func rootMatcher(root string, ignoreDirs []string) *Matcher {
 	m := NewMatcher(ignoreDirs)
 	// Load .gitignore files from the root up to the repository top so a
 	// sub-folder opened as root still honours the repo's rules.
@@ -170,7 +178,70 @@ func Walk(root string, ignoreDirs []string, fn func(path string) error) error {
 			}
 		}
 	}
-	return m.walk(root, fn)
+	return m
+}
+
+// Entry is one item of a directory listing.
+type Entry struct {
+	Name  string
+	Path  string // absolute
+	IsDir bool
+}
+
+// ReadDir lists dir (root or a folder inside it) with the same rules as
+// Walk: ignored directories and .gitignore matches are left out. Folders
+// come first, then files, each sorted case-insensitively.
+func ReadDir(root, dir string, ignoreDirs []string) ([]Entry, error) {
+	m := rootMatcher(root, ignoreDirs)
+	rel, err := filepath.Rel(root, dir)
+	if err != nil || strings.HasPrefix(rel, "..") {
+		rel = "."
+		dir = root
+	}
+	// .gitignore files from root down to dir.
+	cur := root
+	if s := loadIgnore(cur); s != nil {
+		m.sets = append(m.sets, s)
+	}
+	if rel != "." {
+		for _, part := range strings.Split(rel, string(filepath.Separator)) {
+			cur = filepath.Join(cur, part)
+			if s := loadIgnore(cur); s != nil {
+				m.sets = append(m.sets, s)
+			}
+		}
+	}
+	ents, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	var out []Entry
+	for _, e := range ents {
+		p := filepath.Join(dir, e.Name())
+		isDir := e.IsDir()
+		if e.Type()&fs.ModeSymlink != 0 {
+			if st, err := os.Stat(p); err == nil && st.IsDir() {
+				isDir = true
+			}
+		} else if !isDir && e.Type()&fs.ModeType != 0 {
+			continue
+		}
+		if m.Ignored(p, isDir) {
+			continue
+		}
+		out = append(out, Entry{Name: e.Name(), Path: p, IsDir: isDir})
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].IsDir != out[j].IsDir {
+			return out[i].IsDir
+		}
+		a, b := strings.ToLower(out[i].Name), strings.ToLower(out[j].Name)
+		if a != b {
+			return a < b
+		}
+		return out[i].Name < out[j].Name
+	})
+	return out, nil
 }
 
 func (m *Matcher) walk(dir string, fn func(string) error) error {

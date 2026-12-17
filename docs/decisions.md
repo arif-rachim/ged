@@ -140,6 +140,19 @@ All of these were run by the integration tests in this environment.
   `completionItem/resolve`, `additionalTextEdits` (auto-imports) and snippet
   tab stops are not supported yet: snippets insert their default text.
 
+## Project tree
+
+- A left side panel (Alt+1, like WebStorm) spans from the tab bar to the
+  prompt; the editor, banner and bottom panel shrink to the remaining width.
+  Width is a quarter of the screen, between 24 and 40 cells.
+- Folders are read lazily with `walk.ReadDir`, which applies the same
+  `ignore_dirs` and `.gitignore` rules as project search. Listings are
+  cached and re-read when files change on disk or the terminal regains focus.
+- Alt+1 shows and focuses the tree; on a focused tree it hides it; on an
+  unfocused one it focuses it. Opening a focused bottom panel takes focus.
+  Ctrl/Alt shortcuts still run while the tree has focus; plain letters do a
+  jump-to-name instead of typing into the file.
+
 ## Rename (Phase 5)
 
 - Shift+F6 (JetBrains) with F2 as fallback. `prepareRename` is used when

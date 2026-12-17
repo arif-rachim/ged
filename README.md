@@ -53,6 +53,8 @@ Everywhere (via the built-in symbol index) still work.
 | Go to line[:column] | Ctrl+G | |
 | Search Everywhere | Shift Shift | Ctrl+T, Alt+Space |
 | Go to file | Ctrl+Shift+N | Alt+N, Ctrl+P |
+| Project tree (show / focus / hide) | Alt+1 | |
+| Select opened file in project tree | Alt+F1 | |
 | Go to class | Ctrl+N | Alt+C |
 | Go to symbol | Ctrl+Alt+Shift+N | Alt+S |
 | File structure | Ctrl+F12 | Alt+O |
@@ -76,7 +78,10 @@ Inside prompts: Alt+C (case), Alt+W (whole word), Alt+X (regex), Alt+M (file
 mask, find in files). In Search Everywhere: Tab switches scope, prefixes `#`
 symbols, `@` current file, `:` line, `>` actions, `/` files; Alt+L includes
 library code. In the replace-in-files preview: Ctrl+Enter or Alt+Enter
-applies.
+applies. In the project tree: ↑/↓ move, → expands (or steps into) a folder,
+← collapses or goes to the parent, Enter opens a file and returns to the
+editor, Space opens without leaving the tree, a letter jumps to the next
+name starting with it, Esc goes back to the editor.
 
 Ctrl+Shift shortcuts and Double Shift need a terminal with the kitty keyboard
 protocol (kitty, WezTerm, foot, Ghostty, recent iTerm2/Alacritty). Elsewhere
@@ -91,7 +96,8 @@ triple click a line (keep dragging to extend by words or lines), Shift+click
 extends the selection, Ctrl+click goes to the definition, a click on the
 line numbers selects lines. The wheel scrolls without moving the cursor
 (Shift+wheel scrolls sideways). Click a tab to switch to it, middle-click to
-close it. In the results panel a click selects and a double click opens; in
+close it. In the project tree a click on a folder opens or closes it and a
+double click opens a file. In the results panel a click selects and a double click opens; in
 pickers a click opens and a click outside closes.
 
 While ged uses the mouse, the terminal's own selection usually needs

@@ -195,3 +195,38 @@ func TestMouseResultsPanel(t *testing.T) {
 		t.Fatalf("opened %s %v", d.Name(), d.Buf.Cursor)
 	}
 }
+
+func TestMouseWithProjectTree(t *testing.T) {
+	h := newHarness(t, map[string]string{"main.go": "package main\n", "src/app.ts": "hello\n"}, "main.go")
+	h.key('1', tea.ModAlt)
+	h.m.Render()
+	tw := h.m.treeWidth()
+	if tw == 0 || strings.Join(h.treeNames(), ",") != "src,main.go" {
+		t.Fatalf("setup: width %d rows %v", tw, h.treeNames())
+	}
+	// Row 0 of the tree list is at y=2 (y=1 is its title): click src.
+	h.clickAt(3, 2, 0)
+	if strings.Join(h.treeNames(), ",") != "src,  app.ts,main.go" {
+		t.Fatalf("folder click: %v", h.treeNames())
+	}
+	// Double click app.ts opens it.
+	h.clickAt(3, 3, 0)
+	h.clickAt(3, 3, 0)
+	if h.m.Active().Name() != "app.ts" || h.m.tree.focused {
+		t.Fatalf("active %s, tree focused %v", h.m.Active().Name(), h.m.tree.focused)
+	}
+	// Editor clicks are shifted right by the tree width.
+	h.m.tree.focused = true
+	h.clock.t = h.clock.t.Add(time.Second)
+	h.clickAt(tw+gx+2, ty, 0)
+	b := h.m.Active().Buf
+	if b.Cursor != (buffer.Pos{Line: 0, Col: 2}) || h.m.tree.focused {
+		t.Fatalf("editor click: %v, tree focused %v", b.Cursor, h.m.tree.focused)
+	}
+	h.update(click(tw+gx+1, ty, 0))
+	h.update(tea.MouseMotionMsg{X: tw + gx + 4, Y: ty, Button: tea.MouseLeft})
+	h.update(tea.MouseReleaseMsg{X: tw + gx + 4, Y: ty, Button: tea.MouseLeft})
+	if got := b.TextRange(b.Selection()); got != "ell" {
+		t.Fatalf("drag next to tree: %q", got)
+	}
+}
