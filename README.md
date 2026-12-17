@@ -62,6 +62,7 @@ Everywhere (via the built-in symbol index) still work.
 | Go to definition | Ctrl+B, F12 | |
 | Find usages | Alt+F7 | Ctrl+Alt+U |
 | Used by (incoming calls) | Ctrl+Alt+H | Alt+H |
+| Rename symbol (whole project, via the language server) | Shift+F6 | F2 |
 | Hover | Ctrl+K | |
 | Autocomplete (opens by itself while typing; Tab accepts, ↑/↓ choose, Esc closes) | Ctrl+Space | |
 | Problems in file | Alt+E | |
@@ -92,12 +93,27 @@ ged says so once in the status bar and the Alt fallbacks work. Many
 terminals keep Ctrl+Shift+F/C/V/T/N for themselves; see
 [docs/decisions.md](docs/decisions.md#known-conflicts).
 
+## Mouse
+
+Click places the cursor, drag selects, double click selects a word and
+triple click a line (keep dragging to extend by words or lines), Shift+click
+extends the selection, Ctrl+click goes to the definition, a click on the
+line numbers selects lines. The wheel scrolls without moving the cursor
+(Shift+wheel scrolls sideways). Click a tab to switch to it, middle-click to
+close it. In the project tree a click on a folder opens or closes it and a
+double click opens a file. In the results panel a click selects and a double click opens; in
+pickers a click opens and a click outside closes.
+
+While ged uses the mouse, the terminal's own selection usually needs
+Shift+drag. Set `mouse = false` to turn mouse support off.
+
 ## Configuration
 
 `~/.config/ged/config.toml`:
 
 ```toml
 hot_exit = false            # quit without asking; restore unsaved buffers next start
+mouse = true                # click, drag to select, wheel; false leaves the mouse to the terminal
 
 [autosave]
 on_focus_lost = true

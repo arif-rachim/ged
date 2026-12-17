@@ -133,12 +133,14 @@ func (m *Model) renderTabs() string {
 
 	var sb strings.Builder
 	w := 0
+	m.tabHits = m.tabHits[:0]
 	put := func(st view.Style, s string) {
 		sb.WriteString(st.SGR() + s)
 		w += view.StringWidth(s)
 	}
 	if lo > 0 {
 		put(th.TabBar, "‹"+strconv.Itoa(lo)+" ")
+		m.tabHits = append(m.tabHits, tabHit{x0: 0, x1: w, doc: lo - 1})
 	}
 	for i := lo; i <= hi; i++ {
 		c := cells[i]
@@ -146,6 +148,7 @@ func (m *Model) renderTabs() string {
 		if i == m.active {
 			st = th.TabActive
 		}
+		x0 := w
 		text := c.text
 		if w+c.width > avail {
 			text = view.Fit(text, max(0, avail-w-boolInt(c.dirty)*2))
@@ -156,6 +159,7 @@ func (m *Model) renderTabs() string {
 			ds.FG = th.TabDirty
 			put(ds, "● ")
 		}
+		m.tabHits = append(m.tabHits, tabHit{x0: x0, x1: w, doc: i})
 		if w < avail {
 			put(th.TabBar, " ")
 		}
@@ -165,7 +169,12 @@ func (m *Model) renderTabs() string {
 		right = " " + strconv.Itoa(len(cells)-1-hi) + "›"
 	}
 	pad := max(0, avail-w-view.StringWidth(right))
-	put(th.TabBar, strings.Repeat(" ", pad)+right)
+	put(th.TabBar, strings.Repeat(" ", pad))
+	if right != "" {
+		x0 := w
+		put(th.TabBar, right)
+		m.tabHits = append(m.tabHits, tabHit{x0: x0, x1: w, doc: hi + 1})
+	}
 	if counter != "" {
 		put(th.TabBar, counter)
 	}

@@ -43,6 +43,9 @@ type Config struct {
 	BackupDir string `toml:"backup_dir"`
 	// PollInterval in ms for the mtime polling fallback (0 = default 2000).
 	PollMS int `toml:"poll_ms"`
+	// Mouse turns on mouse support (click, drag to select, wheel). With it
+	// on, most terminals still do their own selection with Shift+drag.
+	Mouse bool `toml:"mouse"`
 }
 
 // DefaultIgnoreDirs is the default skip list.
@@ -52,6 +55,7 @@ var DefaultIgnoreDirs = []string{"node_modules", ".git", "dist", "build", "__pyc
 func Default() *Config {
 	return &Config{
 		Autosave:   Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
+		Mouse:      true,
 		IgnoreDirs: append([]string(nil), DefaultIgnoreDirs...),
 		Keys:       map[string]string{},
 		Servers:    map[string]Server{},

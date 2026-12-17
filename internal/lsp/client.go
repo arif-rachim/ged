@@ -133,6 +133,7 @@ func clientCapabilities() map[string]any {
 		"workspace": map[string]any{
 			"configuration":          true,
 			"workspaceFolders":       true,
+			"workspaceEdit":          map[string]any{"documentChanges": true},
 			"didChangeConfiguration": map[string]any{"dynamicRegistration": false},
 			"didChangeWatchedFiles":  map[string]any{"dynamicRegistration": false},
 			"symbol": map[string]any{
@@ -151,6 +152,7 @@ func clientCapabilities() map[string]any {
 			},
 			"documentSymbol":     map[string]any{"hierarchicalDocumentSymbolSupport": true, "symbolKind": map[string]any{"valueSet": seq(1, 26)}},
 			"callHierarchy":      map[string]any{"dynamicRegistration": false},
+			"rename":             map[string]any{"prepareSupport": true},
 			"publishDiagnostics": map[string]any{"relatedInformation": false, "versionSupport": true},
 		},
 		"window": map[string]any{"workDoneProgress": true},
@@ -392,6 +394,35 @@ func (c *Client) IncomingCalls(ctx context.Context, item CallHierarchyItem) ([]C
 	var calls []CallHierarchyIncomingCall
 	err := c.conn.Call(ctx, "callHierarchy/incomingCalls", map[string]any{"item": item}, &calls)
 	return calls, err
+}
+
+// PrepareRename asks whether the symbol at pos can be renamed. ok=false
+// means the server refused (nothing renamable there); r is nil when the
+// server wants the client to pick the word itself.
+func (c *Client) PrepareRename(ctx context.Context, uri string, pos Position) (r *Range, placeholder string, ok bool, err error) {
+	var raw json.RawMessage
+	if err := c.conn.Call(ctx, "textDocument/prepareRename", tdp(uri, pos), &raw); err != nil {
+		return nil, "", false, err
+	}
+	r, placeholder, ok = DecodePrepareRename(raw)
+	return r, placeholder, ok, nil
+}
+
+// CanPrepareRename reports whether the server supports prepareRename.
+func (c *Client) CanPrepareRename() bool {
+	var o struct {
+		PrepareProvider bool `json:"prepareProvider"`
+	}
+	return json.Unmarshal(c.caps["renameProvider"], &o) == nil && o.PrepareProvider
+}
+
+// Rename asks for the edits that rename the symbol at pos to newName.
+func (c *Client) Rename(ctx context.Context, uri string, pos Position, newName string) (WorkspaceEdit, error) {
+	p := tdp(uri, pos)
+	p["newName"] = newName
+	var we WorkspaceEdit
+	err := c.conn.Call(ctx, "textDocument/rename", p, &we)
+	return we, err
 }
 
 // DocumentSymbols returns the symbols of a document (hierarchical or flat).

@@ -92,6 +92,13 @@ type Model struct {
 	lsp       *lspState
 	sym       *symbolState
 	tree      *treeState
+	mouse     mouseState
+	// tabHits are the tab bar cells of each tab, from the last render.
+	tabHits []tabHit
+	// followed is the state the viewport last followed the cursor for;
+	// the view only snaps back to the cursor when this changes, so the
+	// mouse wheel can scroll away from it.
+	followed followKey
 }
 
 // New creates the model and opens the requested files.
@@ -219,6 +226,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.handleKey(msg)
 	case tea.KeyReleaseMsg:
 		// Only presses matter.
+	case tea.MouseMsg:
+		m.handleMouse(msg)
 	case tea.PasteMsg:
 		m.handlePaste(msg.Content)
 	case tea.FocusMsg:
@@ -357,9 +366,13 @@ func (m *Model) afterUpdate() {
 	}
 	m.afterTreeUpdate()
 	d := m.doc()
-	line := d.Buf.Line(d.Buf.Cursor.Line)
-	vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
-	d.View.Follow(d.Buf.Cursor.Line, vc, m.editorHeight(), m.textWidth())
+	fk := followKey{doc: d, cursor: d.Buf.Cursor, anchor: d.Buf.Anchor, version: d.Buf.Version(), h: m.editorHeight(), w: m.textWidth()}
+	if fk != m.followed {
+		line := d.Buf.Line(d.Buf.Cursor.Line)
+		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
+		d.View.Follow(d.Buf.Cursor.Line, vc, fk.h, fk.w)
+		m.followed = fk
+	}
 	m.scheduleHighlight(d)
 	m.afterEdit()
 }
@@ -413,6 +426,9 @@ func (m *Model) View() tea.View {
 	v.KeyboardEnhancements.ReportAlternateKeys = true
 	v.KeyboardEnhancements.ReportAssociatedText = true
 	v.WindowTitle = "ged — " + m.doc().Name()
+	if m.cfg.Mouse {
+		v.MouseMode = tea.MouseModeCellMotion
+	}
 	if m.width <= 0 || m.height <= 0 {
 		return v
 	}

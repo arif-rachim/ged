@@ -31,7 +31,7 @@ var shortcutSections = []shortcutSection{
 		"undo-replace-in-files", "goto-line"}},
 	{"Navigation", []string{"search-everywhere", "goto-file", "goto-class", "goto-symbol", "file-structure",
 		"command-palette", "nav-back", "nav-forward", "toggle-libraries"}},
-	{"Code intelligence", []string{"goto-definition", "find-usages", "show-callers", "hover", "complete",
+	{"Code intelligence", []string{"goto-definition", "find-usages", "show-callers", "rename-symbol", "hover", "complete",
 		"show-diagnostics", "restart-servers"}},
 	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree"}},
 	{"Help", []string{"show-shortcuts"}},
@@ -51,6 +51,14 @@ var contextShortcuts = [][2]string{
 	{"Accept completion", "Tab"},
 	{"Project tree: move, open, expand", "Up/Down, Enter, Space, Left/Right"},
 	{"Close popup or panel", "Esc"},
+	{"Mouse: place cursor / select", "Click, drag"},
+	{"Mouse: select word / line", "Double click, triple click"},
+	{"Mouse: extend selection", "Shift+click"},
+	{"Mouse: go to definition", "Ctrl+click"},
+	{"Mouse: select lines", "Click/drag line numbers"},
+	{"Mouse: scroll / scroll sideways", "Wheel, Shift+wheel"},
+	{"Mouse: close tab", "Middle-click tab"},
+	{"Mouse: open result or tree file", "Double click"},
 }
 
 // showShortcuts opens the keyboard shortcut help: every bound command with

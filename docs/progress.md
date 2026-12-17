@@ -142,7 +142,7 @@ Done. Asked for by Arif; the spec had no tree panel.
   (Alt+F1), both remappable through `[keys]`.
 - Expand/collapse folders, open files, folders first, ignore rules shared
   with project search, the active file is highlighted and revealed when the
-  tree opens. No mouse support yet (mouse is Phase 5).
+  tree opens. Mouse support came with Phase 5.
 - Tests: `internal/app/tree_test.go`, `TestReadDirMatchesWalkRules` in
   `internal/walk`.
 
@@ -175,9 +175,39 @@ Done. Asked for by Arif: there was no screen that lists the shortcuts.
   runs the selected command; Esc closes.
 - Tests: `internal/app/shortcuts_test.go`.
 
-## Not done yet (Phase 5 and notes)
+## Phase 5 — rename and mouse
 
-- Phase 5 (rename, mouse, piece table) has not been started. Simple
-  auto-indent and bracket pairing from Phase 5 are in.
+Done, except the piece table (not needed yet, see decisions).
+
+- Rename symbol: Shift+F6 / F2. `textDocument/prepareRename` when the
+  server supports it, a prompt with the current name, then
+  `textDocument/rename`. The `WorkspaceEdit` (`changes` or
+  `documentChanges`, any position encoding) is checked completely first,
+  then applied: open buffers in one undo step each, other files written to
+  disk and re-indexed, servers told about the disk changes. Ctrl+Shift+U
+  undoes the whole rename. File create/rename/delete operations are refused.
+- Mouse: click, drag selection with autoscroll past the edges, double click
+  word, triple click line (drag extends by word / line), Shift+click,
+  Ctrl+click go to definition, gutter click/drag selects lines, wheel and
+  Shift+wheel scroll without moving the cursor, tab click / middle-click
+  close (clicking `‹N` / `N›` shows the next hidden tab), project tree click (folders toggle, double click opens a file),
+  results panel click / double click, picker click / click outside.
+  `mouse = false` in the config turns it off.
+- The F1 shortcut help lists `rename-symbol` under Code intelligence and
+  the mouse gestures with the fixed context keys.
+
+Tests: `internal/lsp/edit_test.go` (applying edits with UTF-16 columns,
+CRLF, multi-line and overlapping edits, `documentChanges` decoding,
+`prepareRename` result shapes); `internal/app/mouse_test.go` (clicks, drags,
+double/triple click, gutter, wheel, tabs, results panel);
+`internal/app/rename_test.go` (cursor kept after edits; gopls renames
+`GetUserByID` across an open and a closed file, then one undo restores
+both).
+
+## Not done yet (notes)
+
+- Piece table (Phase 5): not started; rune-slice lines are still fast
+  enough. Simple auto-indent and bracket pairing from Phase 5 are in.
+- Other refactorings (extract, move, code actions) are not supported.
 - `workspaceSymbol/resolve` is declared but not used: a symbol without a
   range opens at the top of its file.

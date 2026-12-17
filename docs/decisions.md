@@ -153,6 +153,32 @@ All of these were run by the integration tests in this environment.
   Ctrl/Alt shortcuts still run while the tree has focus; plain letters do a
   jump-to-name instead of typing into the file.
 
+## Rename (Phase 5)
+
+- Shift+F6 (JetBrains) with F2 as fallback. `prepareRename` is used when
+  the server offers it, so the prompt starts with the server's idea of the
+  name and refuses keywords and library symbols up front.
+- The whole `WorkspaceEdit` is checked before anything is written: edits
+  that overlap, a read-only file or an open buffer that changed after the
+  request cancel the rename. Edits that create, rename or delete files
+  (`documentChanges` resource operations, e.g. renaming a Go package) are
+  refused rather than applied half way.
+- Open buffers get the edit in the buffer (one Ctrl+Z step each, cursor
+  kept on the renamed text); other files are written to disk. The rename
+  reuses the replace-in-files record, so Ctrl+Shift+U undoes it everywhere.
+- No preview: the language server's edit is exact, and the undo covers it.
+
+## Mouse (Phase 5)
+
+- On by default (`mouse = false` turns it off), cell-motion mode, so the
+  terminal only reports motion while a button is held. Native terminal
+  selection then needs Shift+drag in most terminals.
+- The viewport only snaps back to the cursor when the cursor, selection,
+  text or window size changed, so the wheel can scroll away from the cursor
+  and a timer tick does not jump back.
+- Hit testing reuses the layout functions of the renderer; tab positions
+  and the picker box are recorded while drawing.
+
 ## Open questions
 
 - Piece table: not needed yet; a 10k-line file edits instantly with rune

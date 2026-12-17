@@ -92,6 +92,7 @@ func (m *Model) registerCommands() {
 	r.Register("goto-definition", "Go to definition", do(m.gotoDefinition))
 	r.Register("find-usages", "Find usages", do(m.findUsages))
 	r.Register("show-callers", "Show callers (used by)", do(m.showCallers))
+	r.Register("rename-symbol", "Rename symbol", do(m.renameSymbol))
 	r.Register("hover", "Show hover info", do(m.hover))
 	r.Register("complete", "Show completion suggestions", do(m.triggerCompletion))
 	r.Register("show-diagnostics", "Show problems in file", do(m.showDiagnostics))
