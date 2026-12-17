@@ -84,6 +84,12 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Go to definition | Ctrl+B, F12 | |
 | Find usages | Alt+F7 | Ctrl+Alt+U |
 | Call hierarchy (callers, and their callers) | Ctrl+Alt+H | Alt+H |
+| Move line up / down | Alt+Shift+Up / Down | |
+| Extend / shrink selection (word, argument, call, block...) | Alt+Up / Alt+Down | |
+| Add a cursor at the next occurrence / remove the last | Alt+J / Alt+Shift+J | Ctrl+Alt+Shift+J: all |
+| Add a cursor above / below | Ctrl+Alt+Up / Down | Alt+click |
+| Go to matching bracket | Ctrl+Shift+M | Alt+B |
+| Expand a live template (`log`, `fori`, `rfc`, `def`...), next place in it | Tab | |
 | Fix or refactor: quick fixes, add import, extract, inline... | Alt+Enter | |
 | Parameter info (opens by itself after `(`) | Alt+P | |
 | Go to implementation / type definition | Ctrl+Alt+B / Ctrl+Shift+B | Alt+I / Alt+T |
@@ -167,6 +173,9 @@ autosave_exclude = ["*.lock"]
 [keys]
 "ctrl+k" = "hover"          # any command name; "" unbinds
 "alt+g" = "goto-line"
+
+[templates.javascript]      # also for TypeScript, JSX and TSX
+todo = "// TODO(${1:me}): $0" # type todo, press Tab; "" removes a built-in one
 
 [servers.python]
 commands = [["pyright-langserver", "--stdio"]]

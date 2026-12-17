@@ -42,6 +42,7 @@ type mouseState struct {
 	// set for Ctrl: without any movement it was a Ctrl+click.
 	blockLine, blockCol int
 	moved, definition   bool
+	carets              []caret // the cursors before an Alt+click
 
 	lastAt     time.Time
 	lastX      int
@@ -125,6 +126,8 @@ func (m *Model) handleMouse(msg tea.MouseMsg) {
 			m.doc().Buf.Checkpoint()
 			if m.mouse.unit == dragBlock && !m.mouse.moved && m.mouse.definition {
 				m.runCommand("goto-definition")
+			} else if m.mouse.unit == dragBlock && !m.mouse.moved {
+				m.toggleCaret(m.mouse.carets, m.doc().Buf.Cursor)
 			}
 		}
 	}
@@ -337,6 +340,7 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 		ms.unit = dragChar
 		b.SetCursor(p, true)
 	case mo.Mod&(tea.ModCtrl|tea.ModSuper|tea.ModAlt) != 0:
+		ms.carets = append([]caret{d.mainCaret()}, d.carets()...)
 		ms.unit = dragBlock
 		ms.blockLine, ms.blockCol = m.blockCell(mo.X, row)
 		ms.moved, ms.definition = false, mo.Mod&tea.ModAlt == 0

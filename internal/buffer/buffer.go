@@ -92,6 +92,7 @@ type Buffer struct {
 	nextID   int
 	saved    int
 	applying bool
+	held     bool // Grouped is running
 	now      func() time.Time
 }
 
@@ -232,6 +233,9 @@ func (b *Buffer) SetCursor(p Pos, extend bool) {
 // Callers must call Checkpoint before moving the cursor so that a move
 // always ends the group.
 func (b *Buffer) BeginGroup(kind string) {
+	if b.held {
+		return
+	}
 	now := b.now()
 	if g := b.open; g != nil && kind != "" && g.kind == kind &&
 		now.Sub(g.last) < MergeWindow && !b.HasSelection() {
@@ -244,7 +248,7 @@ func (b *Buffer) BeginGroup(kind string) {
 
 // Checkpoint closes the open undo group so the next edit starts a new one.
 func (b *Buffer) Checkpoint() {
-	if b.open == nil {
+	if b.open == nil || b.held {
 		return
 	}
 	if len(b.open.edits) > 0 {
@@ -252,6 +256,16 @@ func (b *Buffer) Checkpoint() {
 		b.undo = append(b.undo, b.open)
 	}
 	b.open = nil
+}
+
+// Grouped runs fn with all its edits in one undo group of the given kind,
+// whatever groups fn itself begins or ends.
+func (b *Buffer) Grouped(kind string, fn func()) {
+	b.BeginGroup(kind)
+	outer := b.held
+	b.held = true
+	defer func() { b.held = outer }()
+	fn()
 }
 
 // Replace replaces r with text and returns the end of the inserted text.

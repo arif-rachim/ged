@@ -1,6 +1,7 @@
 package view
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -33,7 +34,10 @@ type Frame struct {
 	// Block returns the characters of a line inside a column selection;
 	// start == end is a caret. nil when there is none.
 	Block func(line int) (start, end int, ok bool)
-	Theme *Theme
+	// Ranges are more selections and Carets more cursors, by line.
+	Ranges []buffer.Range
+	Carets map[int][]int
+	Theme  *Theme
 }
 
 // GutterWidth returns the gutter width for a buffer with n lines: one
@@ -135,14 +139,33 @@ func Render(f Frame) []string {
 				bs, be = s, e
 			}
 		}
-		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, tw, f.TabWidth, spans, f.Marks[ln], hasSel, sel, bs, be, th)
+		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, tw, f.TabWidth, spans, f.lineMarks(ln, th), f.Carets[ln], hasSel, sel, bs, be, th)
 		sb.WriteString(Reset)
 		out = append(out, sb.String())
 	}
 	return out
 }
 
-func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, hasSel bool, sel buffer.Range, bs, be int, th *Theme) {
+// lineMarks are the marks of a line with the extra selections on top.
+func (f *Frame) lineMarks(ln int, th *Theme) []Mark {
+	marks := f.Marks[ln]
+	for _, r := range f.Ranges {
+		if ln < r.Start.Line || ln > r.End.Line || r.Empty() {
+			continue
+		}
+		k := Mark{Start: 0, End: f.Buf.LineLen(ln), BG: th.Selection}
+		if ln == r.Start.Line {
+			k.Start = r.Start.Col
+		}
+		if ln == r.End.Line {
+			k.End = r.End.Col
+		}
+		marks = append(marks[:len(marks):len(marks)], k)
+	}
+	return marks
+}
+
+func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, carets []int, hasSel bool, sel buffer.Range, bs, be int, th *Theme) {
 	vc := 0  // visual column within the line
 	out := 0 // cells written
 	si := 0
@@ -184,6 +207,9 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		} else if i == bs && bs == be {
 			st.Reverse = true
 		}
+		if slices.Contains(carets, i) {
+			st.Reverse = true
+		}
 		if vc+rw <= left {
 			vc += rw
 			continue
@@ -208,7 +234,7 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		vc += RuneWidth(r, vc, tabW)
 		emit(st, glyph, rw)
 	}
-	if out < width && bs == len(line) && bs == be && vc >= left { // caret at the line end
+	if out < width && vc >= left && ((bs == len(line) && bs == be) || slices.Contains(carets, len(line))) { // caret at the line end
 		st := th.Text
 		st.Reverse = true
 		emit(st, " ", 1)

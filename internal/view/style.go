@@ -64,6 +64,7 @@ type Theme struct {
 	Match     int // background of search matches
 	CurMatch  int // background of the current match
 	Occur     int // background of other uses of the symbol at the cursor
+	Bracket   int // background of the matching bracket
 	Status    Style
 	StatusDim Style
 	Banner    Style
@@ -107,6 +108,7 @@ var DefaultTheme = Theme{
 	Match:     58,
 	CurMatch:  130,
 	Occur:     60,
+	Bracket:   66,
 	Status:    Style{FG: 255, BG: 238},
 	StatusDim: Style{FG: 248, BG: 238},
 	Banner:    Style{FG: 16, BG: 214},

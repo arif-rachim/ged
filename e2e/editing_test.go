@@ -220,3 +220,27 @@ func TestAutocompleteWithoutServer(t *testing.T) {
 	s.Press("ctrl+s")
 	s.WaitFile("a.ts", "const customerName = 1\nconst customerAge = 2\ncustomerName + customerName")
 }
+
+func TestSeveralCursorsAndTemplates(t *testing.T) {
+	s := Start(t, Options{Files: map[string]string{"a.ts": "foo(foo);\nlast\n"}, Args: []string{"a.ts"}})
+	s.WaitCursor(1, 1)
+	s.Press("alt+j")
+	s.Press("alt+j")
+	s.WaitFor("2 cursors")
+	s.Type("ab")
+	s.WaitFor("ab(ab);")
+	s.Press("esc")
+	s.Press("ctrl+g")
+	s.Type("2\n")
+	s.WaitCursor(2, 1)
+	s.Send("\x1b[1;4A") // Alt+Shift+Up
+	s.WaitCursor(1, 1)
+	s.Press("end")
+	s.Press("enter")
+	s.Type("log")
+	s.Press("tab")
+	s.WaitFor("console.log()")
+	s.Type("1")
+	s.Press("ctrl+s")
+	s.WaitFile("a.ts", "last\nconsole.log(1);\nab(ab);\n")
+}

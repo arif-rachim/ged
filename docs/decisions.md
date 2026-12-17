@@ -140,8 +140,8 @@ All of these were run by the integration tests in this environment.
 - Tab and Enter both accept, as in WebStorm (first only Tab did; Arif asked
   for both). Enter stays a new line when the word is already complete, or when
   the list was opened by a space, so typing is not hijacked.
-- Only the primary server is asked (Tailwind is not merged in). Snippets
-  insert their default text; tab stops are not supported.
+- Only the primary server is asked (Tailwind is not merged in). Tab
+  visits the places to fill in of a snippet.
 - Imports come from `additionalTextEdits`. tsgo only sends them on
   `completionItem/resolve`, so the word goes in at once and the import follows
   when the answer arrives, unless the text above changed. The import is its
@@ -165,6 +165,20 @@ All of these were run by the integration tests in this environment.
   touches lines that differ and keeps the cursor after the same characters.
 - format_on_save is off by default: it runs a program from the project. It
   applies to Ctrl+S only, and a failing formatter never stops the save.
+
+## Several cursors, templates, selection
+
+- The buffer keeps one cursor; the others live in `carets.go` and count only
+  while text and cursor are unchanged, like a column selection. Commands that
+  work at every cursor are listed in `caretCommand`; any other ends them.
+  `Buffer.Grouped` makes it one undo step.
+- Alt+J adds a cursor as in WebStorm. Ctrl+W closes tabs here, so extend
+  selection is Alt+Up/Down (WebStorm's keys on macOS).
+- Extend selection works on brackets, strings, commas and indentation, not on
+  a syntax tree, so it is the same for every language and needs no server.
+- Live templates and completion snippets share `snippet.go`. Tab first
+  expands a template, then goes to the next place, then indents. A number
+  used twice is only visited once (no mirrored editing).
 
 ## Project tree
 
