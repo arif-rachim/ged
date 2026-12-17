@@ -817,7 +817,7 @@ func (m *Model) onBlame(msg gitBlameMsg) {
 
 // sideWidth is the width of the column left of the line numbers.
 func (m *Model) sideWidth(d *Document) int {
-	if d.blame == nil || d.blame.waiting || m.mainWidth() < 3*blameWidth {
+	if d.blame == nil || d.blame.waiting || m.paneWidth() < 3*blameWidth {
 		return 0
 	}
 	return blameWidth
@@ -833,7 +833,7 @@ func (m *Model) sideText(d *Document, line int) string {
 		return ""
 	}
 	b := d.blame.lines[line]
-	if line > d.View.Top && line > 0 && d.blame.lines[line-1].Hash == b.Hash {
+	if line > d.View.Top && d.blame.lines[line-1].Hash == b.Hash {
 		return ""
 	}
 	if b.Hash == "" {

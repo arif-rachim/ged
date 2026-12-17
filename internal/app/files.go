@@ -85,6 +85,9 @@ func (m *Model) onDocClosed(d *Document) {
 	}
 	delete(m.files.backedUp, d)
 	delete(m.git.marks, d)
+	if m.split.other.doc == d {
+		m.split = splitState{}
+	}
 	m.lspDidClose(d)
 }
 
@@ -93,6 +96,8 @@ func (m *Model) onBufferChange(d *Document, c buffer.Change) {
 	m.files.edited = true
 	d.caretState.shift(c)
 	d.snippet.shift(c)
+	d.folds.shift(c)
+	m.shiftPane(d, c)
 	m.shiftBookmarks(d, c)
 	m.lspOnChange(d, c)
 }

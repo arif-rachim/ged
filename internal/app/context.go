@@ -54,6 +54,9 @@ func (m *Model) contextClick(mo tea.Mouse) {
 }
 
 func (m *Model) editorContext(mo tea.Mouse, row int) {
+	if m.inOtherPane(mo.X) {
+		m.switchPane()
+	}
 	d := m.doc()
 	b := d.Buf
 	if m.panel != nil {
@@ -62,12 +65,12 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 	m.tree.focused = false
 	m.focus = focusEditor
 	// A click inside the selection keeps it, so it can be cut or copied.
-	p, _ := m.posAt(mo.X-m.treeWidth(), row)
+	p, _ := m.posAt(mo.X-m.editorX(), row)
 	block := d.blockSel()
 	if block != nil {
 		first, last := block.lines()
 		left, right := block.cols()
-		if l, c := m.blockCell(mo.X-m.treeWidth(), row); l < first || l > last || c < left || c >= right {
+		if l, c := m.blockCell(mo.X-m.editorX(), row); l < first || l > last || c < left || c >= right {
 			block = nil
 		}
 	}
@@ -150,6 +153,11 @@ func (m *Model) tabContext(mo tea.Mouse) {
 	closing = append(closing, m.cmdItem("close-tab", ""))
 	if len(m.docs) > 1 {
 		closing = append(closing, m.cmdItem("close-other-tabs", ""))
+	}
+	if m.split.on {
+		closing = append(closing, m.cmdItem("split-right", "Show on the other side"), m.cmdItem("unsplit", ""))
+	} else {
+		closing = append(closing, m.cmdItem("split-right", ""))
 	}
 	if m.active > 0 {
 		move = append(move, m.cmdItem("move-tab-left", ""))
