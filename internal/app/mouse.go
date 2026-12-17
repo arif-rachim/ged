@@ -355,6 +355,13 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 		m.sideClick(d, p.Line)
 		return
 	}
+	if mo.X == m.sideWidth(d) && !d.folds.has(p.Line) && m.runMark(d, p.Line) {
+		if t, ok := m.taskAt(d, p.Line); ok {
+			ms.dragging = false
+			m.startTask(t)
+			return
+		}
+	}
 	if _, ok := d.foldFrom(p.Line); ok && mo.X == m.sideWidth(d) {
 		m.mouse.dragging = false
 		m.toggleFold(p.Line)

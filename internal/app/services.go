@@ -16,6 +16,10 @@ func (m *Model) handleServiceMsg(msg tea.Msg) {
 		m.onFileRenamed(msg)
 	case projectDiagsMsg:
 		m.onProjectDiags(msg)
+	case runLinesMsg:
+		m.onRunLines(msg)
+	case runExitMsg:
+		m.onRunExit(msg)
 	case todosMsg:
 		m.onTodos(msg)
 	case liveSearchMsg:

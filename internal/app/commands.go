@@ -16,6 +16,11 @@ func (m *Model) registerCommands() {
 
 	// File and app.
 	r.Register("new-file", "New file", do(m.newFile))
+	r.Register("run", "Run…", do(m.pickTask))
+	r.Register("run-at-cursor", "Run test or script at cursor", do(m.runAtCursor))
+	r.Register("rerun", "Run again", do(m.rerun))
+	r.Register("stop-task", "Stop", do(m.stopTask))
+	r.Register("show-run", "Show output of the last run", do(m.showRun))
 	r.Register("split-right", "Split editor", do(m.splitRight))
 	r.Register("unsplit", "Close split", do(m.unsplit))
 	r.Register("switch-pane", "Split, or go to the other side", do(m.switchPane))

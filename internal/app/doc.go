@@ -40,6 +40,7 @@ type Document struct {
 	selSteps   []selStep // for shrinking the selection again
 	blame      *blameState
 	folds      foldState
+	runMarks   runMarks
 
 	stickyLines stickyState // cache of sticky()
 

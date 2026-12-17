@@ -101,6 +101,7 @@ type Model struct {
 	hadState  bool // the project had a state file
 	git       *gitState
 	split     splitState
+	run       runState
 	fileUndo  func() error // takes back the last rename or delete
 	// tabHits are the tab bar cells of each tab, from the last render.
 	tabHits []tabHit

@@ -220,6 +220,17 @@ All of these were run by the integration tests in this environment.
 - Sticky lines (at most three) are off for plain text and Markdown, in small
   windows, and with `sticky_lines = false`.
 
+## Running scripts and tests
+
+- `runner.go` finds what can be run: package.json scripts (npm, pnpm, yarn or
+  bun, by lock file), Go tests and `main`, pytest, Vitest and Jest. Nothing
+  runs unless the user asks.
+- One program at a time, without input: it is not a terminal. Starting
+  another one stops the first, with everything it started. Closing ged does
+  too.
+- Enter on a line of output opens the file it names. The last 10,000 lines
+  are kept.
+
 ## Project tree
 
 - A left side panel (Alt+1, like WebStorm) spans from the tab bar to the
