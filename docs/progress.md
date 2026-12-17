@@ -134,6 +134,18 @@ non-goal.
   stale results, and a gopls run that completes `fmt.Sprin`), and
   `internal/lsp/completion_test.go`.
 
+## Project tree (added after autocomplete)
+
+Done. Asked for by Arif; the spec had no tree panel.
+
+- Commands `toggle-project-tree` (Alt+1) and `reveal-in-project-tree`
+  (Alt+F1), both remappable through `[keys]`.
+- Expand/collapse folders, open files, folders first, ignore rules shared
+  with project search, the active file is highlighted and revealed when the
+  tree opens. No mouse support yet (mouse is Phase 5).
+- Tests: `internal/app/tree_test.go`, `TestReadDirMatchesWalkRules` in
+  `internal/walk`.
+
 ## Keyboard shortcut help (added after autocomplete)
 
 Done. Asked for by Arif: there was no screen that lists the shortcuts.

@@ -32,6 +32,7 @@ var shortcutSections = []shortcutSection{
 		"command-palette", "nav-back", "nav-forward", "toggle-libraries"}},
 	{"Code intelligence", []string{"goto-definition", "find-usages", "show-callers", "hover", "complete",
 		"show-diagnostics", "restart-servers"}},
+	{"Tool windows", []string{"toggle-project-tree", "reveal-in-project-tree"}},
 	{"Help", []string{"show-shortcuts"}},
 }
 
@@ -47,6 +48,7 @@ var contextShortcuts = [][2]string{
 	{"Open in new tab (popups)", "Ctrl+Enter"},
 	{"Move in lists (popups)", "Up/Down, Ctrl+P/Ctrl+N, PgUp/PgDn"},
 	{"Accept completion", "Tab"},
+	{"Project tree: move, open, expand", "Up/Down, Enter, Space, Left/Right"},
 	{"Close popup or panel", "Esc"},
 }
 

@@ -102,6 +102,10 @@ func (m *Model) registerCommands() {
 	r.Register("file-structure", "File structure", do(m.fileStructure))
 	r.Register("toggle-libraries", "Toggle library results", do(m.toggleLibraries))
 
+	// Project tree.
+	r.Register("toggle-project-tree", "Project tree (show/focus/hide)", do(m.toggleProjectTree))
+	r.Register("reveal-in-project-tree", "Select opened file in project tree", do(func() { m.revealInTree(true) }))
+
 	// Help.
 	r.Register("show-shortcuts", "Keyboard shortcuts", do(m.showShortcuts))
 }
