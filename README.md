@@ -146,10 +146,19 @@ index cache in `<project>/.ged/index`.
 ## Development
 
 ```sh
-go test ./...            # unit + integration tests (servers that are missing are skipped)
-go test -short ./...     # skip the language-server integration tests
+go test ./...            # unit + integration + end-to-end tests (servers that are missing are skipped)
+go test -short ./...     # skip the language-server tests
+go test ./e2e/ -v        # only the end-to-end tests
 go vet ./... && staticcheck ./...
 ```
+
+The end-to-end tests in `e2e/` build the real `ged` binary, run it in a
+pseudo terminal (Linux and macOS) and drive it with keys and mouse clicks
+the way a user would, then check the screen and the files on disk. They
+start ged with a clean `HOME` and a `PATH` without language servers, so
+they behave the same on every machine; the tests in `e2e/lsp_test.go` add
+`gopls` when it is installed. The `CI` workflow
+(`.github/workflows/ci.yml`) runs everything on each pull request.
 
 Design notes are in [docs/decisions.md](docs/decisions.md), phase notes in
 [docs/progress.md](docs/progress.md).

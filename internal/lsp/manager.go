@@ -63,7 +63,10 @@ func (m *Manager) Ensure(name, root string) *Client {
 		m.dead[k] = true
 		m.mu.Unlock()
 		if m.Failed != nil {
-			m.Failed(name, root, "not installed: "+spec.Install)
+			// Ensure runs on the UI goroutine (even before the program
+			// starts), and Failed usually sends a message to it: call it
+			// in the background so that send cannot deadlock.
+			go m.Failed(name, root, "not installed: "+spec.Install)
 		}
 		return nil
 	}

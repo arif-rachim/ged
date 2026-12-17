@@ -204,6 +204,38 @@ double/triple click, gutter, wheel, tabs, results panel);
 `GetUserByID` across an open and a closed file, then one undo restores
 both).
 
+## End-to-end tests (added after Phase 5)
+
+- `e2e/` builds `cmd/ged`, starts it in a pseudo terminal
+  (`github.com/creack/pty`) and renders its output in a virtual terminal
+  (`charm.land/cvt`). Tests send the bytes a legacy xterm sends (no kitty
+  protocol, so Ctrl+Shift keys are reached through their Alt fallbacks)
+  and mouse clicks, then wait for text on screen, the cursor position in
+  the status bar, or file contents on disk. Nothing sleeps for a fixed
+  time except the 150 ms after a lone Esc that the key reader needs.
+- Each session gets fresh project, `HOME`, config and state folders, and a
+  `PATH` of `/usr/bin:/bin`, so no language server starts.
+- Covered: start-up and `-version`, `file:line:col`, typing and saving,
+  editing keys, undo/redo, comment toggle, quit with unsaved changes
+  (save / discard / cancel), reload after an outside change, hot exit and
+  crash backup restore, find / replace in file, go to line, find and
+  replace in files with undo (via Find action), Search Everywhere, go to
+  file, file structure, Find action, project tree (open, reveal), tabs
+  (next / previous, move, Ctrl+E, close, ask to save, autosave on switch),
+  F1 help with filter, mouse click in text and on a tab. With gopls: go to
+  definition and back, hover, find usages, diagnostics, rename across
+  files.
+- `-short` only skips the gopls tests; the rest take about 15 seconds.
+- `.github/workflows/ci.yml` runs vet and all tests (with gopls) on pushes
+  to main and on pull requests.
+- Bugs the tests found and fixed:
+  - ged hung before drawing anything when a file was opened whose
+    language server is not installed: `lsp.Manager.Ensure` called the
+    `Failed` callback synchronously, which sends to the Bubble Tea program
+    from its own goroutine. It is now called in the background.
+  - Ctrl+/ did nothing in terminals without the kitty protocol, which send
+    it as Ctrl+_ (0x1f). `ctrl+_` is now bound to toggle-comment too.
+
 ## Not done yet (notes)
 
 - Piece table (Phase 5): not started; rune-slice lines are still fast
