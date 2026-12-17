@@ -27,7 +27,47 @@ type Line struct {
 func Lines(a, b string) []Line {
 	al := splitLines(a)
 	bl := splitLines(b)
-	return diff(al, bl)
+	// Equal lines at both ends need no search.
+	p := 0
+	for p < len(al) && p < len(bl) && al[p] == bl[p] {
+		p++
+	}
+	q := 0
+	for q < len(al)-p && q < len(bl)-p && al[len(al)-1-q] == bl[len(bl)-1-q] {
+		q++
+	}
+	out := make([]Line, 0, len(bl)+8)
+	for i := 0; i < p; i++ {
+		out = append(out, Line{Op: Equal, Text: al[i], A: i + 1, B: i + 1})
+	}
+	for _, l := range diff(al[p:len(al)-q], bl[p:len(bl)-q]) {
+		if l.A > 0 {
+			l.A += p
+		}
+		if l.B > 0 {
+			l.B += p
+		}
+		out = append(out, l)
+	}
+	for i := q; i > 0; i-- {
+		out = append(out, Line{Op: Equal, Text: al[len(al)-i], A: len(al) - i + 1, B: len(bl) - i + 1})
+	}
+	return out
+}
+
+// maxChanges bounds time and memory, which grow with its square. Texts that
+// differ more are shown as one replaced block.
+const maxChanges = 2000
+
+func replaced(a, b []string) []Line {
+	out := make([]Line, 0, len(a)+len(b))
+	for i, t := range a {
+		out = append(out, Line{Op: Delete, Text: t, A: i + 1})
+	}
+	for i, t := range b {
+		out = append(out, Line{Op: Insert, Text: t, B: i + 1})
+	}
+	return out
 }
 
 func splitLines(s string) []string {
@@ -39,18 +79,20 @@ func splitLines(s string) []string {
 
 func diff(a, b []string) []Line {
 	n, m := len(a), len(b)
-	max := n + m
-	if max == 0 {
+	limit := n + m
+	if limit == 0 {
 		return nil
 	}
-	v := make([]int, 2*max+2)
+	v := make([]int, 2*limit+2)
 	var trace [][]int
-	off := max + 1
+	off := limit + 1
 	found := false
-	for d := 0; d <= max && !found; d++ {
-		vc := make([]int, len(v))
-		copy(vc, v)
-		trace = append(trace, vc)
+	for d := 0; d <= limit && !found; d++ {
+		if d > maxChanges {
+			return replaced(a, b)
+		}
+		// Only diagonals -d-1 to d+1 are read again.
+		trace = append(trace, append([]int(nil), v[off-d-1:min(off+d+2, len(v))]...))
 		for k := -d; k <= d; k += 2 {
 			var x int
 			if k == -d || (k != d && v[off+k-1] < v[off+k+1]) {
@@ -76,6 +118,7 @@ func diff(a, b []string) []Line {
 	x, y := n, m
 	for d := len(trace) - 2; d >= 0 && (x > 0 || y > 0); d-- {
 		vv := trace[d]
+		off := d + 1
 		k := x - y
 		var pk int
 		if k == -d || (k != d && vv[off+k-1] < vv[off+k+1]) {

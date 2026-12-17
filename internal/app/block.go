@@ -250,5 +250,5 @@ func (m *Model) blockDrag(x, row int) {
 func (m *Model) blockCell(x, row int) (line, col int) {
 	d := m.doc()
 	line = max(0, min(d.View.Top+row, d.Buf.LineCount()-1))
-	return line, max(0, x-view.GutterWidth(d.Buf.LineCount())) + d.View.Left
+	return line, max(0, x-m.gutterWidth(d)) + d.View.Left
 }

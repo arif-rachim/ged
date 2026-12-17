@@ -349,6 +349,9 @@ func (m *Model) renderTree(height int) []string {
 			st.Bold = true
 			st.FG = 220
 		}
+		if fg, ok := m.gitStyle(r.path); ok && !r.dir {
+			st.FG = fg
+		}
 		if i == t.sel {
 			if t.focused {
 				st.BG = th.PanelSel.BG

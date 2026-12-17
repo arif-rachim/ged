@@ -98,7 +98,8 @@ type Model struct {
 	mouse     mouseState
 	occur     occurState
 	bookmarks []bookmark
-	hadState  bool         // the project had a state file
+	hadState  bool // the project had a state file
+	git       *gitState
 	fileUndo  func() error // takes back the last rename or delete
 	// tabHits are the tab bar cells of each tab, from the last render.
 	tabHits []tabHit
@@ -141,6 +142,7 @@ func New(opts Options) *Model {
 	}
 	m.registerCommands()
 	m.initFiles()
+	m.initGit()
 	m.initProject()
 	m.initLSP()
 	m.initSymbols()
@@ -410,6 +412,7 @@ func (m *Model) afterUpdate() {
 	m.scheduleHighlight(d)
 	m.updateOccurrences()
 	m.updatePull()
+	m.updateGit()
 	m.askInstall()
 	m.afterEdit()
 }
@@ -443,7 +446,7 @@ func (m *Model) editorHeight() int {
 }
 
 func (m *Model) textWidth() int {
-	return m.mainWidth() - view.GutterWidth(m.doc().Buf.LineCount())
+	return m.mainWidth() - m.gutterWidth(m.doc())
 }
 
 // View implements tea.Model.
@@ -497,13 +500,15 @@ func (m *Model) render() ([]string, int, int) {
 	lines = append(lines, view.Render(view.Frame{
 		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: mw, Height: eh,
 		TabWidth: d.Indent.TabWidth, Spans: d.spans, Marks: m.marksFor(d, d.View.Top, eh),
-		Gutter: m.gutterFor(d), Block: d.blockMark(), Ranges: ranges, Carets: carets, Theme: th,
+		Gutter: m.gutterFor(d), Changes: m.changeMarks(d),
+		SideWidth: m.sideWidth(d), Side: func(line int) string { return m.sideText(d, line) },
+		Block: d.blockMark(), Ranges: ranges, Carets: carets, Theme: th,
 	})...)
 	cx, cy := -1, -1
 	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {
 		line := d.Buf.Line(d.Buf.Cursor.Line)
 		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
-		cx = view.GutterWidth(d.Buf.LineCount()) + vc - d.View.Left
+		cx = m.gutterWidth(d) + vc - d.View.Left
 		cy = edTop + d.Buf.Cursor.Line - d.View.Top
 		if cy < edTop || cy >= edTop+eh {
 			cx, cy = -1, -1
@@ -574,7 +579,11 @@ func (m *Model) renderStatus() string {
 	if !m.savedFlag.IsZero() && m.now().Sub(m.savedFlag) < 2*time.Second {
 		left += " ✓saved"
 	}
-	right := d.Lang.Name + "  " + strconv.Itoa(d.Buf.Cursor.Line+1) + ":" + strconv.Itoa(d.Buf.Cursor.Col+1)
+	right := ""
+	if b := m.git.status.Branch; b != "" {
+		right = "git:" + view.Fit(b, min(20, view.StringWidth(b))) + "  "
+	}
+	right += d.Lang.Name + "  " + strconv.Itoa(d.Buf.Cursor.Line+1) + ":" + strconv.Itoa(d.Buf.Cursor.Col+1)
 	if s := m.lspStatus(d); s != "" {
 		right += "  " + s
 	}

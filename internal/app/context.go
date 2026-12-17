@@ -138,7 +138,7 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 		}
 		more = append(more, m.cmdItem("duplicate-line", ""))
 	}
-	m.openContextMenu(mo.X, mo.Y, edit, code, more, m.revealItem(d))
+	m.openContextMenu(mo.X, mo.Y, edit, code, more, m.gitItems(d, p.Line), m.revealItem(d))
 }
 
 func (m *Model) tabContext(mo tea.Mouse) {
@@ -162,7 +162,7 @@ func (m *Model) tabContext(mo tea.Mouse) {
 		paths = append(m.revealItem(d), m.cmdItem("rename-file", ""), m.cmdItem("local-history", ""))
 		paths = append(paths, m.pathItems(d.Abs)...)
 	}
-	m.openContextMenu(mo.X, mo.Y, file, closing, move, paths)
+	m.openContextMenu(mo.X, mo.Y, file, closing, move, m.gitItems(d, -1), paths)
 }
 
 func (m *Model) treeContext(mo tea.Mouse) {
