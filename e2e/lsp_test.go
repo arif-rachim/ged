@@ -170,3 +170,25 @@ func TestGoplsHighlightsOnlyTheSameSymbol(t *testing.T) {
 		t.Fatalf("%d highlights in the other function", n)
 	}
 }
+
+// Opening a file whose server is missing offers to install it; npm is a
+// script that puts a file where the real one would.
+func TestInstallMissingServer(t *testing.T) {
+	home := t.TempDir()
+	writeFile(t, filepath.Join(home, "bin", "npm"), "#!/bin/sh\nmkdir -p \"$3/node_modules/.bin\"\n"+
+		"printf '#!/bin/sh\\nexec sleep 30\\n' > \"$3/node_modules/.bin/tsgo\"\nchmod +x \"$3/node_modules/.bin/tsgo\"\n")
+	if err := os.Chmod(filepath.Join(home, "bin", "npm"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s := Start(t, Options{
+		Files: map[string]string{"a.ts": "let a = 1\n"}, Args: []string{"a.ts"}, Home: home, W: 80,
+		InstallPrompt: true, Env: []string{"PATH=" + filepath.Join(home, "bin") + ":/usr/bin:/bin"},
+	})
+	s.WaitFor("language server (npm)?") // the whole question fits
+	time.Sleep(700 * time.Millisecond)  // keys are ignored at first
+	s.Type("y")
+	s.WaitFor("Installed the JavaScript")
+	if _, err := os.Stat(filepath.Join(home, ".data", "ged", "servers", "typescript", "node_modules", ".bin", "tsgo")); err != nil {
+		t.Fatal(err)
+	}
+}

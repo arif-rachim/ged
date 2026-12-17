@@ -50,6 +50,8 @@ type Config struct {
 	MenuBar bool `toml:"menu_bar"`
 	// ProjectTree opens the project tree at start-up.
 	ProjectTree bool `toml:"project_tree"`
+	// InstallPrompt offers to install a missing language server.
+	InstallPrompt bool `toml:"install_prompt"`
 }
 
 // DefaultIgnoreDirs is the default skip list.
@@ -58,13 +60,14 @@ var DefaultIgnoreDirs = []string{"node_modules", ".git", "dist", "build", "__pyc
 // Default returns the built-in configuration.
 func Default() *Config {
 	return &Config{
-		Autosave:    Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
-		Mouse:       true,
-		MenuBar:     true,
-		ProjectTree: true,
-		IgnoreDirs:  append([]string(nil), DefaultIgnoreDirs...),
-		Keys:        map[string]string{},
-		Servers:     map[string]Server{},
+		Autosave:      Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
+		Mouse:         true,
+		MenuBar:       true,
+		ProjectTree:   true,
+		InstallPrompt: true,
+		IgnoreDirs:    append([]string(nil), DefaultIgnoreDirs...),
+		Keys:          map[string]string{},
+		Servers:       map[string]Server{},
 	}
 }
 
@@ -106,4 +109,16 @@ func StateDir() string {
 	}
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".local", "state", "ged")
+}
+
+// DataDir returns ~/.local/share/ged, where ged installs language servers.
+func DataDir() string {
+	if x := os.Getenv("XDG_DATA_HOME"); x != "" {
+		return filepath.Join(x, "ged")
+	}
+	if d, err := os.UserCacheDir(); err == nil && os.Getenv("HOME") == "" {
+		return filepath.Join(d, "ged", "data")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share", "ged")
 }

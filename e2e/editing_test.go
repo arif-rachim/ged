@@ -205,3 +205,18 @@ func TestColumnSelection(t *testing.T) {
 	s.Press("ctrl+s")
 	s.WaitFile("a.txt", "aa ok x\nbb ok y\ncc ok z\n")
 }
+
+func TestAutocompleteWithoutServer(t *testing.T) {
+	s := Start(t, Options{Files: map[string]string{"a.ts": "const customerName = 1\nconst customerAge = 2\n"}, Args: []string{"a.ts:3"}, W: 80})
+	s.WaitCursor(3, 1)
+	s.Type("cus")
+	s.WaitFor("│ customerAge")
+	t.Log("\n" + s.Screen())
+	s.Press("down")
+	s.Press("enter")
+	s.Type(" + cust")
+	s.WaitFor("│ customerAge")
+	s.Press("tab")
+	s.Press("ctrl+s")
+	s.WaitFile("a.ts", "const customerName = 1\nconst customerAge = 2\ncustomerName + customerName")
+}

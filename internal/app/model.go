@@ -390,6 +390,7 @@ func (m *Model) afterUpdate() {
 	}
 	m.scheduleHighlight(d)
 	m.updateOccurrences()
+	m.askInstall()
 	m.afterEdit()
 }
 

@@ -137,11 +137,19 @@ All of these were run by the integration tests in this environment.
 
 ## Autocomplete
 
-- Tab (not Enter) accepts a suggestion, as Arif asked; Enter keeps making a
-  new line so typing is never hijacked. Tab indents when no popup is open.
-- Only the primary server is asked (Tailwind is not merged in) and
-  `completionItem/resolve`, `additionalTextEdits` (auto-imports) and snippet
-  tab stops are not supported yet: snippets insert their default text.
+- Tab and Enter both accept, as in WebStorm (first only Tab did; Arif asked
+  for both). Enter stays a new line when the word is already complete, or when
+  the list was opened by a space, so typing is not hijacked.
+- Only the primary server is asked (Tailwind is not merged in). Snippets
+  insert their default text; tab stops are not supported.
+- Imports come from `additionalTextEdits`. tsgo only sends them on
+  `completionItem/resolve`, so the word goes in at once and the import follows
+  when the answer arrives, unless the text above changed. The import is its
+  own undo step.
+- An `isIncomplete` list is asked for again while typing; an entry chosen with
+  the arrows stays selected.
+- Without a server `words.go` suggests names from open files of the same
+  language, nearest first. In prose, strings and comments only on Ctrl+Space.
 
 ## Project tree
 
@@ -193,6 +201,11 @@ All of these were run by the integration tests in this environment.
 - Find usages is always offered on a symbol. Without a server it falls back to
   a whole-word search (`usages.go`), labelled "text match". Results are grouped
   by the enclosing function, guessed from indentation.
+- Language servers are installed on request, each in its own folder below
+  `~/.local/share/ged/servers` (`internal/lsp/install.go`), never globally and
+  never without a yes. npm runs with `--ignore-scripts` and outside the
+  project, so a project's `.npmrc` has no say. The question ignores keys for
+  its first half second, because it opens by itself while someone may type.
 - Uses of the symbol at the cursor are highlighted (`occurrences.go`). When the
   server supports `documentHighlight` only its answer is shown, so equal names
   in other scopes never flash up first; otherwise names are compared.

@@ -148,7 +148,11 @@ func clientCapabilities() map[string]any {
 			"documentHighlight": map[string]any{},
 			"hover":             map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
 			"completion": map[string]any{
-				"completionItem": map[string]any{"snippetSupport": false, "insertReplaceSupport": false},
+				"completionItem": map[string]any{
+					"snippetSupport": false, "insertReplaceSupport": false, "labelDetailsSupport": true,
+					// Imports are fetched only for the suggestion that is accepted.
+					"resolveSupport": map[string]any{"properties": []string{"additionalTextEdits"}},
+				},
 				"contextSupport": true,
 			},
 			"documentSymbol":     map[string]any{"hierarchicalDocumentSymbolSupport": true, "symbolKind": map[string]any{"valueSet": seq(1, 26)}},
@@ -500,7 +504,7 @@ func (c *Client) Kill() {
 
 // Completion asks for completion items at pos. trigger is the character
 // that triggered the request ("" for an explicit or identifier request).
-func (c *Client) Completion(ctx context.Context, uri string, pos Position, trigger string) ([]CompletionItem, error) {
+func (c *Client) Completion(ctx context.Context, uri string, pos Position, trigger string) (items []CompletionItem, incomplete bool, err error) {
 	p := tdp(uri, pos)
 	if trigger != "" {
 		p["context"] = map[string]any{"triggerKind": 2, "triggerCharacter": trigger}
@@ -509,9 +513,28 @@ func (c *Client) Completion(ctx context.Context, uri string, pos Position, trigg
 	}
 	var raw json.RawMessage
 	if err := c.conn.Call(ctx, "textDocument/completion", p, &raw); err != nil {
-		return nil, err
+		return nil, false, err
 	}
-	return DecodeCompletion(raw), nil
+	items, incomplete = DecodeCompletion(raw)
+	return items, incomplete, nil
+}
+
+// ResolvesCompletion reports whether the server completes items on demand.
+func (c *Client) ResolvesCompletion() bool {
+	var p struct {
+		ResolveProvider bool `json:"resolveProvider"`
+	}
+	if raw, ok := c.caps["completionProvider"]; ok {
+		_ = json.Unmarshal(raw, &p)
+	}
+	return p.ResolveProvider
+}
+
+// ResolveCompletion fills in what the server left out of it (imports).
+func (c *Client) ResolveCompletion(ctx context.Context, it CompletionItem) (CompletionItem, error) {
+	var out CompletionItem
+	err := c.conn.Call(ctx, "completionItem/resolve", it.Raw, &out)
+	return out, err
 }
 
 // TriggerCharacters returns the server's completion trigger characters.

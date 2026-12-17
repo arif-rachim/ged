@@ -97,6 +97,7 @@ func (m *Model) registerCommands() {
 	r.Register("hover", "Show hover info", do(m.hover))
 	r.Register("complete", "Show completion suggestions", do(m.triggerCompletion))
 	r.Register("show-diagnostics", "Show problems in file", do(m.showDiagnostics))
+	r.Register("install-servers", "Install language servers", do(m.showServers))
 	r.Register("restart-servers", "Restart language servers", do(m.restartServers))
 
 	// Search Everywhere family.

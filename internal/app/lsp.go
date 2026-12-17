@@ -47,6 +47,7 @@ type lspState struct {
 	comp     *completion
 	compSeq  int
 	twMu     sync.Mutex
+	install  installState
 }
 
 type lspReadyMsg struct{ c *lsp.Client }
@@ -64,6 +65,7 @@ func (m *Model) initLSP() {
 		failures: map[string]string{},
 		hinted:   map[string]bool{},
 		twRoots:  map[string]string{},
+		install:  newInstallState(),
 	}
 }
 
@@ -79,6 +81,7 @@ func (m *Model) startLSP() {
 }
 
 func (m *Model) stopLSP() {
+	m.lsp.install.cancel()
 	if m.lsp.mgr != nil {
 		m.lsp.mgr.Shutdown()
 	}
@@ -306,6 +309,8 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 			m.lsp.hinted["fail:"+msg.name] = true
 			m.setError(msg.name + " language server: " + msg.msg)
 		}
+	case installedMsg:
+		m.onInstalled(msg)
 	case lspNotifyMsg:
 		m.onNotification(msg.n)
 	case lspLocationsMsg:
@@ -316,6 +321,8 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 		m.onCompTick(msg)
 	case lspCompletionMsg:
 		m.onCompletion(msg)
+	case lspImportMsg:
+		m.onImport(msg)
 	case lspCallsMsg:
 		m.onCalls(msg)
 	case lspPrepareRenameMsg:
@@ -395,6 +402,8 @@ func (m *Model) lspStatus(d *Document) string {
 		case c != nil:
 			n := filepath.Base(c.Command[0])
 			names = append(names, n)
+		case m.lsp.install.running[a.name]:
+			names = append(names, a.name+" installing…")
 		case m.lsp.failures[a.name] != "":
 			names = append(names, a.name+"✗")
 		default:
