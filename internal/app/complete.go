@@ -158,7 +158,8 @@ func (m *Model) onCompletion(msg lspCompletionMsg) {
 	if keep {
 		chosen = old.items[old.shown[old.sel]]
 	}
-	p := &completion{doc: msg.doc, line: msg.line, start: msg.start, enc: msg.enc, items: msg.items,
+	items := append(msg.items[:len(msg.items):len(msg.items)], m.postfixItems(msg.doc.Buf.Line(msg.line), msg.start, msg.items)...)
+	p := &completion{doc: msg.doc, line: msg.line, start: msg.start, enc: msg.enc, items: items,
 		client: msg.client, incomplete: msg.incomplete, afterSpace: msg.trigger == " "}
 	m.lsp.comp = p
 	if !m.filterCompletion() {
@@ -269,7 +270,7 @@ func (m *Model) completionKey(key string) bool {
 		}
 		m.acceptCompletion()
 	case "tab":
-		if p.moved || !m.expandTemplate() {
+		if p.moved || !m.expandTemplate() && !m.postfixChosen() {
 			m.acceptCompletion()
 		}
 	case "down", "ctrl+n":
@@ -289,6 +290,20 @@ func (m *Model) completionKey(key string) bool {
 	return true
 }
 
+// postfixChosen expands the postfix template before the cursor, unless the
+// list has a member of that name.
+func (m *Model) postfixChosen() bool {
+	p := m.lsp.comp
+	cur := p.doc.Buf.Cursor
+	typed := string(p.doc.Buf.Line(cur.Line)[min(p.start, cur.Col):cur.Col])
+	for _, it := range p.items {
+		if it.Kind != kindPostfix && it.Label == typed {
+			return false
+		}
+	}
+	return m.expandPostfix()
+}
+
 // acceptCompletion replaces the typed word with the selected suggestion.
 func (m *Model) acceptCompletion() {
 	p := m.lsp.comp
@@ -304,6 +319,12 @@ func (m *Model) acceptCompletion() {
 	it := p.items[p.shown[p.sel]]
 	b := d.Buf
 	cur := b.Cursor
+	if it.Kind == kindPostfix {
+		b.Checkpoint()
+		b.SetCursor(b.Replace(buffer.Range{Start: buffer.Pos{Line: cur.Line, Col: p.start}, End: cur}, it.Label), false)
+		m.expandPostfix()
+		return
+	}
 	line := b.Line(cur.Line)
 	start, end, text := p.start, cur.Col, it.Text()
 	if r, t, ok := it.Edit(); ok && r.Start.Line == cur.Line && r.End.Line == cur.Line {

@@ -17,7 +17,7 @@ import (
 // Rename symbol (Shift+F6 / F2): the language server computes every
 // occurrence in the project; ged applies the edit to open buffers (one undo
 // step each) and writes files that are not open. The whole rename can be
-// undone with undo-replace-in-files (Ctrl+Shift+U).
+// undone with undo-replace-in-files (Ctrl+Alt+Z).
 
 type lspPrepareRenameMsg struct {
 	doc  *Document
