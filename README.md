@@ -29,6 +29,7 @@ ged is for that moment. It is one binary that behaves like the IDE you already k
 - **Real code intelligence.** Go to definition, find usages, call hierarchy, hover, diagnostics, rename and autocomplete come from language servers; ged offers to install a missing one.
 - **Problems where you look.** Rest the mouse on a wavy underline, or press `Ctrl+F1`, for the full message. The editor's top right corner counts errors and warnings (click it for the list), and marks on its right edge show where they are in the file.
 - **Reads the code for you.** Names of parameters and inferred types show inside the lines, names are coloured by what they are, and code nothing uses is faded (deprecated names are struck out). `Ctrl+Shift+I` shows a definition without leaving the file, and renaming happens right in the text.
+- **Tells you more at a glance.** Usage counts behind functions and classes (click to list them), breadcrumbs below the editor, documentation when the mouse rests on a name, colour samples, rainbow brackets, soft wrap and a ruler.
 - **Types along.** Postfix templates (`user.notnull` + `Tab`), complete statement, surround with, a clipboard history, and the closing tag follows when you rename the opening one.
 - **Suggested fixes.** The best repair for a problem shows behind its line; `Alt+Enter` applies it or lists the others.
 - **Git, tests and scripts built in.** Commit, blame and file history, and run a test or a `package.json` script without leaving the editor.
@@ -135,6 +136,7 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Postfix template (`x.if`, `.for`, `.log`, `.return`, `.not`…) | `Tab` | |
 | Complete statement (close brackets, add `;` or the block) | `Ctrl+Shift+Enter` | `Alt+;` |
 | Surround with `if`, `try`, a tag… | `Ctrl+Alt+T` | `Alt+W` |
+| Soft wrap long lines | `Alt+Z` | View menu |
 | Join lines | `Ctrl+Shift+J` | Edit menu |
 | Upper/lower case | `Ctrl+Shift+U` | `Alt+U` |
 | Paste from history | `Ctrl+Shift+V` | `Alt+V` |
@@ -221,6 +223,13 @@ fix_hints = true      # show the best repair behind a line with a problem
 inlay_hints = true    # names of parameters and inferred types inside the lines
 semantic_colors = true # colour names by what the language server says they are
 indent_guides = true  # thin lines for the levels of indentation
+usage_counts = true   # "3 usages" behind functions and classes
+breadcrumbs = true    # the blocks around the cursor, below the editor
+hover_docs = true     # documentation when the mouse rests on a name
+color_preview = true  # a sample before #ff8800, rgb(…), hsl(…) and CSS names
+rainbow_brackets = true # colour brackets by depth
+soft_wrap = false     # continue long lines in the next row
+ruler = 120           # column of the line at the right margin, 0 for none
 sticky_lines = true   # keep the start of the current blocks at the top
 format_on_save = false  # reformat on Ctrl+S (never on autosave)
 eslint_on_save = false  # run eslint --fix on Ctrl+S

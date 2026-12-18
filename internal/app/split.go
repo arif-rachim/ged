@@ -140,12 +140,22 @@ func (m *Model) shiftPane(d *Document, c buffer.Change) {
 // cursor and no selection.
 func (m *Model) editorFrame(d *Document, v view.Viewport, w, h int, focused bool) view.Frame {
 	v.Top = max(0, min(v.Top, d.Buf.LineCount()-1))
-	v.Top = d.folds.line(d.folds.row(v.Top))
-	rows := d.rows(v.Top, h)
-	st := m.sticky(d, v.Top, h)
+	if top := d.folds.line(d.folds.row(v.Top)); top != v.Top {
+		v.Top, v.Sub = top, 0
+	}
+	rows, parts := d.rows(v, h)
+	st := m.sticky(d, v, h)
 	copy(rows, st)
+	for i, l := range st {
+		if parts != nil {
+			parts[i] = view.Part{To: -1}
+			if starts := d.parts(l, v.Wrap); len(starts) > 1 {
+				parts[i].To = starts[1]
+			}
+		}
+	}
 	f := view.Frame{
-		Buf: d.Buf, Rows: rows, Sticky: len(st), Left: v.Left, Width: w, Height: h,
+		Buf: d.Buf, Rows: rows, Parts: parts, Ruler: m.cfg.Ruler, Sticky: len(st), Left: v.Left, Width: w, Height: h,
 		TabWidth: d.Indent.TabWidth, Spans: d.coloredSpans(slices.Min(rows), slices.Max(rows)), Inlays: d.inlays, Gutter: m.gutterFor(d), Changes: m.changeMarks(d),
 		Folded: d.folds.has, Passive: !focused, Theme: m.theme,
 	}
@@ -165,7 +175,12 @@ func (m *Model) editorFrame(d *Document, v view.Viewport, w, h int, focused bool
 			f.Gutter[l] = view.GutterMark{Char: r, Style: m.theme.GutterCur}
 		}
 	}
+	if m.cfg.UsageCounts {
+		f.Quiet = d.useText
+	}
 	if !focused {
+		f.Marks = map[int][]view.Mark{}
+		m.rainbowMarks(d, rows, f.Marks)
 		return f
 	}
 	top, last := rows[0], rows[0]
@@ -173,6 +188,7 @@ func (m *Model) editorFrame(d *Document, v view.Viewport, w, h int, focused bool
 		top, last = min(top, l), max(last, l)
 	}
 	f.Marks = m.marksFor(d, top, last-top+1)
+	m.rainbowMarks(d, rows, f.Marks)
 	f.Notes = m.notes(d)
 	f.SideWidth = m.sideWidth(d)
 	f.Side = func(line int) string { return m.sideText(d, line) }

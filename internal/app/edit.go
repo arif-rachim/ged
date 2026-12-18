@@ -558,6 +558,13 @@ func (m *Model) move(mo motion, extend bool) {
 		if mo == mUp || mo == mPageUp {
 			n = -n
 		}
+		if w := d.View.Wrap; w > 0 {
+			p = m.moveWrapped(n, w)
+			if mo == mPageUp || mo == mPageDown {
+				d.scrollRows(&d.View, n)
+			}
+			break
+		}
 		if d.WantCol < 0 {
 			d.WantCol = view.VisualCol(b.Line(cur.Line), cur.Col, d.Indent.TabWidth)
 		}

@@ -74,6 +74,7 @@ const (
 	regMenu
 	regTabs
 	regEditor
+	regCrumbs
 	regPanelTitle
 	regPanel
 	regStatus
@@ -100,6 +101,12 @@ func (m *Model) regionAt(y int) (region, int) {
 		return regEditor, y
 	}
 	y -= eh
+	if ch := m.crumbsHeight(); ch > 0 {
+		if y == 0 {
+			return regCrumbs, 0
+		}
+		y -= ch
+	}
 	if ph := m.panelHeight(); ph > 0 {
 		if y == 0 {
 			return regPanelTitle, 0
@@ -158,6 +165,10 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 		dx, dy = dy, 0
 	}
 	m.pop = nil
+	if p := m.lsp.hover; p != nil && p.box.has(mo) {
+		p.scroll(dy)
+		return
+	}
 	if m.peek != nil {
 		if m.peek.box.has(mo) {
 			m.peek.scroll(dy)
@@ -190,18 +201,14 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 	case regEditor:
 		if m.inOtherPane(mo.X) {
 			o := &m.split.other
-			o.view.Top = min(o.doc.step(o.view.Top, dy), o.doc.Buf.LineCount()-1)
+			o.doc.scrollRows(&o.view, dy)
 			o.view.Left = max(0, o.view.Left+dx)
 			return
 		}
 		m.closeCompletion()
 		m.lsp.hover = nil
 		d := m.doc()
-		if top := d.step(d.View.Top, dy); top < d.Buf.LineCount() {
-			d.View.Top = top
-		} else {
-			d.View.Top = d.step(d.Buf.LineCount()-1, 0)
-		}
+		d.scrollRows(&d.View, dy)
 		d.View.Left = max(0, d.View.Left+dx)
 	}
 }
@@ -222,6 +229,12 @@ func (m *Model) countClick(mo tea.Mouse) int {
 func (m *Model) mouseClick(mo tea.Mouse) {
 	n := m.countClick(mo)
 	m.pop = nil
+	if p := m.lsp.hover; p != nil {
+		m.lsp.hover = nil
+		if p.box.has(mo) {
+			return
+		}
+	}
 	if m.peekClick(mo) {
 		return
 	}
@@ -255,6 +268,10 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 		mo.X -= m.treeWidth()
 	}
 	switch reg {
+	case regCrumbs:
+		if mo.Button == tea.MouseLeft {
+			m.crumbClick(mo.X)
+		}
 	case regTabs:
 		for _, h := range m.tabHits {
 			if mo.X >= h.x0 && mo.X < h.x1 && h.doc < len(m.docs) {
@@ -341,14 +358,18 @@ func (m *Model) posAt(x, row int) (p buffer.Pos, inGutter bool) {
 	d := m.doc()
 	b := d.Buf
 	gw := m.gutterWidth(d)
-	line := m.lineAt(d, row)
+	at, from := m.placeAt(d, row)
+	line := at.line
 	if line < 0 {
 		return buffer.Pos{}, x < gw
 	}
 	if line >= b.LineCount() {
 		return b.End(), x < gw
 	}
-	vc := max(0, x-gw) + d.View.Left
+	vc := max(0, x-gw) + from
+	if starts := d.parts(line, d.View.Wrap); at.part+1 < len(starts) {
+		vc = min(vc, starts[at.part+1]-1) // behind the text is the end of the row
+	}
 	text := b.Line(line)
 	col := d.colAt(line, vc)
 	// Clicking on the right half of a character puts the cursor after it.
@@ -377,9 +398,11 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 	m.tree.focused = false
 	m.focus = focusEditor
 	p, gutter := m.posAt(mo.X, row)
+	_, from := m.placeAt(d, row)
+	behind := mo.X - m.gutterWidth(d) - d.lineWidth(p.Line) + from // cells behind the text
 	ms := &m.mouse
 	ms.dragging = true
-	if row < len(m.sticky(d, d.View.Top, m.editorHeight())) {
+	if row < len(m.sticky(d, d.View, m.editorHeight())) {
 		// Go to the block; the text scrolls, so this is not a drag.
 		ms.dragging = false
 		m.recordJump()
@@ -403,12 +426,17 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 		m.toggleFold(p.Line)
 		return
 	}
-	if d.folds.has(p.Line) && mo.X > m.gutterWidth(d)+d.lineWidth(p.Line)-d.View.Left {
+	if d.folds.has(p.Line) && behind > 0 {
 		m.mouse.dragging = false
 		m.unfoldLine(p.Line) // the dots
 		return
 	}
-	if m.notes(d)[p.Line] != "" && mo.X > m.gutterWidth(d)+d.lineWidth(p.Line)-d.View.Left+1 {
+	if m.notes(d)[p.Line] == "" && m.cfg.UsageCounts && d.useText(p.Line) != "" && behind > 1 && behind <= 2+view.StringWidth(d.useText(p.Line)) {
+		ms.dragging = false
+		m.clickUses(p.Line)
+		return
+	}
+	if m.notes(d)[p.Line] != "" && behind > 1 {
 		ms.dragging = false
 		m.runCommand("show-actions")
 		return
@@ -514,7 +542,7 @@ func (m *Model) extendTo(p buffer.Pos) {
 func (m *Model) inTree(mo tea.Mouse) bool {
 	tw := m.treeWidth()
 	top := m.menuHeight()
-	bottom := top + 1 + m.bannerHeight() + m.editorHeight() + m.panelHeight()
+	bottom := top + 1 + m.bannerHeight() + m.editorHeight() + m.crumbsHeight() + m.panelHeight()
 	return tw > 0 && mo.X < tw && mo.Y >= top && mo.Y < bottom
 }
 

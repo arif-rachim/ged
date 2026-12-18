@@ -143,7 +143,7 @@ func TestStickyLines(t *testing.T) {
 	h.cfg.StickyLines = false
 	h.cursor(50, 0)
 	h.update(nil)
-	if n := len(h.m.sticky(d, d.View.Top, 25)); n != 0 && h.m.cfg == h.cfg {
+	if n := len(h.m.sticky(d, d.View, 25)); n != 0 && h.m.cfg == h.cfg {
 		t.Fatalf("%d lines although turned off", n)
 	}
 }

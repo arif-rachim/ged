@@ -212,6 +212,22 @@ All of these were run by the integration tests in this environment.
   screen is shaded like a scroll bar thumb. A click on a mark goes to the
   problem, elsewhere it scrolls there.
 
+## More in the editor
+
+- Usage counts stand at the end of the line, one of the positions WebStorm
+  offers: a row above the function would need rows that are not lines.
+  Only names on the screen are counted, when typing and scrolling pause.
+  `main`, `init`, constructors and tests are left out.
+- Breadcrumbs are below the editor, WebStorm's default. They come from the
+  indentation, so they work without a language server.
+- A row of the editor is a `place`: a line and, with soft wrap, a part of
+  it. The viewport holds the width lines wrap at, so a file can be in both
+  panes. Without soft wrap nothing is measured.
+- Rainbow brackets are a plugin in WebStorm; here they are on and can be
+  switched off. A bracket in a string or comment does not count.
+- Servers are asked for Markdown documentation first, which is drawn with
+  the highlighter's colours.
+
 ## Help with typing
 
 - `Ctrl+Shift+U` changes the case, as in WebStorm; undoing a replace in

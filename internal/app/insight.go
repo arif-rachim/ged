@@ -334,10 +334,14 @@ func (d *Document) inlays(line int) []view.Inlay {
 	if n := d.renaming.inlays(d, line); n != nil {
 		return n
 	}
+	var out []view.Inlay
 	if line < len(d.insight.hints) {
-		return d.insight.hints[line]
+		out = d.insight.hints[line]
 	}
-	return nil
+	if d.colors {
+		out = mergeInlays(out, d.colorSamples(line))
+	}
+	return out
 }
 
 // visualCol is the screen column of column col of a line, colAt the

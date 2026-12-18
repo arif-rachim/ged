@@ -92,7 +92,7 @@ func (m *Model) onSignature(msg lspSignatureMsg) {
 // top of the screen.
 func (m *Model) renderSignature(lines []string, cx, cy int) {
 	s := m.lsp.sig
-	if s == nil || cx < 0 || s.doc != m.doc() || len(m.lsp.hover) > 0 {
+	if s == nil || cx < 0 || s.doc != m.doc() || m.lsp.hover != nil {
 		return
 	}
 	th := m.theme

@@ -111,28 +111,6 @@ func (s *foldState) line(row int) int {
 // step moves n visible lines from line.
 func (d *Document) step(line, n int) int { return d.folds.line(max(0, d.folds.row(line)+n)) }
 
-// lineAt is the line shown in a row of the editor: -1 above the first line,
-// and possibly past the end.
-func (m *Model) lineAt(d *Document, row int) int {
-	if st := m.sticky(d, d.View.Top, m.editorHeight()); row >= 0 && row < len(st) {
-		return st[row]
-	}
-	if row += d.folds.row(d.View.Top); row < 0 {
-		return -1
-	}
-	return d.folds.line(row)
-}
-
-// rows are the lines shown from top.
-func (d *Document) rows(top, h int) []int {
-	out := make([]int, h)
-	first := d.folds.row(top)
-	for i := range out {
-		out[i] = d.folds.line(first + i)
-	}
-	return out
-}
-
 // indentOf is the width of the white space before the text of a line, -1
 // for an empty line.
 func (d *Document) indentOf(line int) int {
@@ -248,7 +226,9 @@ func (m *Model) leaveFolds(d *Document) {
 	} else if a := b.Anchor.Line; d.folds.line(d.folds.row(a)) != a {
 		b.SetCursor(b.Cursor, false)
 	}
-	d.View.Top = d.folds.line(d.folds.row(d.View.Top))
+	if top := d.folds.line(d.folds.row(d.View.Top)); top != d.View.Top {
+		d.View.Top, d.View.Sub = top, 0
+	}
 }
 
 func (m *Model) unfoldLine(line int) {
@@ -295,7 +275,11 @@ func (m *Model) foldMark(d *Document, line int) (rune, bool) {
 
 // ---- sticky lines ---------------------------------------------------------------
 
-type stickyKey struct{ version, row, h, folds int }
+type stickyKey struct {
+	version  int
+	v        view.Viewport
+	h, folds int
+}
 
 type stickyState struct {
 	key   stickyKey
@@ -308,18 +292,21 @@ func (m *Model) hasSticky(d *Document) bool {
 
 // sticky are the lines that stay at the top: the starts of the blocks that
 // the first visible lines are in.
-func (m *Model) sticky(d *Document, top, h int) []int {
+func (m *Model) sticky(d *Document, v view.Viewport, h int) []int {
+	top := v.Top
 	if !m.hasSticky(d) || h < stickyHeight || top == 0 {
 		return nil
 	}
-	key := stickyKey{d.Buf.Version(), top, h, d.folds.gen}
+	v.Left = 0
+	key := stickyKey{d.Buf.Version(), v, h, d.folds.gen}
 	if key == d.stickyLines.key {
 		return d.stickyLines.lines
 	}
 	var out []int
 	for k := 1; k <= stickyMax; k++ {
 		// The line in row k-1 makes way if it is in k blocks or more.
-		anc := d.ancestors(d.step(top, k-1))
+		at, _ := d.move(place{top, v.Sub}, k-1, v.Wrap)
+		anc := d.ancestors(at.line)
 		if len(anc) < k {
 			break
 		}
@@ -345,6 +332,9 @@ func (d *Document) ancestors(line int) []int {
 			continue
 		}
 		t := strings.TrimSpace(d.Buf.LineString(l))
+		if strings.HasPrefix(t, "/*") {
+			continue // the lines of a comment are not its block
+		}
 		if strings.IndexByte("})]", t[0]) >= 0 && strings.IndexByte("{([:,", t[len(t)-1]) < 0 {
 			continue // the end of a block
 		}
@@ -352,19 +342,4 @@ func (d *Document) ancestors(line int) []int {
 		out = append([]int{l}, out...)
 	}
 	return out
-}
-
-// follow scrolls to the cursor, in visible lines, and keeps it out from
-// under the sticky lines.
-func (m *Model) follow(d *Document, h, w int) {
-	cur := d.Buf.Cursor
-	for _, p := range append([]caret{d.mainCaret()}, d.carets()...) {
-		d.folds.reveal(p.cursor.Line)
-	}
-	v := view.Viewport{Top: d.folds.row(d.View.Top), Left: d.View.Left}
-	v.Follow(d.folds.row(cur.Line), d.visualCol(cur.Line, cur.Col), h, w)
-	for v.Top > 0 && d.folds.row(cur.Line)-v.Top < len(m.sticky(d, d.folds.line(v.Top), h)) {
-		v.Top--
-	}
-	d.View = view.Viewport{Top: d.folds.line(v.Top), Left: v.Left}
 }
