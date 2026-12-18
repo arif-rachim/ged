@@ -25,7 +25,7 @@ const (
 
 // serverNames are the languages shown for each server.
 var serverNames = map[string]string{
-	"typescript": "JavaScript / TypeScript", "python": "Python", "json": "JSON", "yaml": "YAML",
+	"typescript": "JavaScript / TypeScript", "python": "Python", "json": "JSON", "css": "CSS", "html": "HTML", "yaml": "YAML",
 	"go": "Go", "bash": "Bash", "markdown": "Markdown", "tailwind": "Tailwind CSS",
 }
 
@@ -143,6 +143,9 @@ func (m *Model) onInstalled(msg installedMsg) {
 	}
 	delete(m.lsp.failures, msg.name)
 	delete(m.lsp.hinted, "fail:"+msg.name)
+	if s := m.lsp.specs[msg.name]; s != nil {
+		s.Installed()
+	}
 	m.setStatus("Installed the " + serverName(msg.name) + " language server")
 	if m.lsp.mgr == nil {
 		return

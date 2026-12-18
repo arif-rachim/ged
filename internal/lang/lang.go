@@ -38,9 +38,9 @@ var (
 	GoSum      = &Language{ID: "gosum", Name: "go.sum", LSPID: "go.sum", Lexer: "plaintext", TabWidth: 4, UseTabs: true}
 	Bash       = &Language{ID: "bash", Name: "Bash", LSPID: "shellscript", Lexer: "bash", TabWidth: 2, Server: "bash"}
 	Markdown   = &Language{ID: "markdown", Name: "Markdown", LSPID: "markdown", Lexer: "markdown", TabWidth: 2, Server: "markdown"}
-	CSS        = &Language{ID: "css", Name: "CSS", LSPID: "css", Lexer: "css", TabWidth: 2}
-	SCSS       = &Language{ID: "scss", Name: "SCSS", LSPID: "scss", Lexer: "scss", TabWidth: 2}
-	HTML       = &Language{ID: "html", Name: "HTML", LSPID: "html", Lexer: "html", TabWidth: 2}
+	CSS        = &Language{ID: "css", Name: "CSS", LSPID: "css", Lexer: "css", TabWidth: 2, Server: "css"}
+	SCSS       = &Language{ID: "scss", Name: "SCSS", LSPID: "scss", Lexer: "scss", TabWidth: 2, Server: "css"}
+	HTML       = &Language{ID: "html", Name: "HTML", LSPID: "html", Lexer: "html", TabWidth: 2, Server: "html"}
 	XML        = &Language{ID: "xml", Name: "XML", LSPID: "xml", Lexer: "xml", TabWidth: 2}
 	Env        = &Language{ID: "dotenv", Name: "Env", LSPID: "dotenv", Lexer: "ini", TabWidth: 2}
 	Makefile   = &Language{ID: "makefile", Name: "Makefile", LSPID: "makefile", Lexer: "makefile", TabWidth: 4, UseTabs: true}

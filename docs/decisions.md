@@ -231,6 +231,30 @@ All of these were run by the integration tests in this environment.
 - Enter on a line of output opens the file it names. The last 10,000 lines
   are kept.
 
+## Suggested repairs
+
+- Servers report problems but often offer no repair (tsgo and basedpyright
+  almost none, JSON and YAML none at all), so `internal/fixes` makes them from
+  the message and the text: "did you mean", misspelt names, unused imports,
+  missing brackets and commas, `async`, `?.`, and so on. It is a pure package;
+  a rule that does not recognise a message does nothing. Messages are matched
+  in English, as the servers write them.
+- Misspelt names are compared with what the server completes at that place, so
+  only names that exist there are suggested. Missing imports use the same
+  suggestions as autocomplete.
+- A repair is never made for text that changed since the problem was found.
+- Order: imports, names, other repairs, creating something new, refactorings,
+  and last the ways to silence a problem.
+- The best repair is shown behind the line of the cursor after 350 ms, for one
+  line only: more would be noise. Wrong text is underlined.
+- `npm install x` is only run when it is chosen, and shown in the run panel.
+- XML, HTML (tags) and Makefile (spaces instead of a tab) are checked by ged
+  itself (`fixes/check.go`): there is no server, or it does not report these.
+  `.env`, Markdown and plain text have no repairs.
+- CSS and HTML servers come from the same npm package as JSON and share its
+  folder. ShellCheck is installed with the Bash server and started once then,
+  because it downloads its program on first use.
+
 ## Project tree
 
 - A left side panel (Alt+1, like WebStorm) spans from the tab bar to the

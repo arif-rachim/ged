@@ -12,7 +12,8 @@ import (
 // Mark is a background highlight on part of a line (search matches).
 type Mark struct {
 	Start, End int // rune columns
-	BG         int
+	BG         int // -1: as it is
+	Underline  bool
 }
 
 // GutterMark is a one-character marker in the gutter (diagnostics).
@@ -31,6 +32,8 @@ type Frame struct {
 	Sticky int
 	// Folded reports lines that stand for the hidden ones after them.
 	Folded func(line int) bool
+	// Notes are shown behind the text of lines.
+	Notes map[int]string
 	// Passive frames have no cursor and selection.
 	Passive  bool
 	Width    int // total width including gutter
@@ -165,20 +168,34 @@ func Render(f Frame) []string {
 		if row < f.Sticky {
 			bg = th.Sticky
 		}
-		lw, dots := tw, ""
+		// Behind the text: dots for hidden lines, or a note.
+		lw, tail, ts := tw, "", Style{FG: 250, BG: 238}
 		if f.Folded != nil && f.Folded(ln) {
-			// Dots after the text for what is hidden.
-			used := VisualCol(f.Buf.Line(ln), f.Buf.LineLen(ln), f.TabWidth) - f.Left + 1
-			if dots = "⋯ "; tw > 2*len(dots) {
-				lw = max(1, min(used, tw-StringWidth(dots)))
+			tail = "⋯ "
+		} else if n := f.Notes[ln]; n != "" {
+			tail, ts = " "+n+" ", th.Note
+		}
+		if tail != "" {
+			used := max(1, VisualCol(f.Buf.Line(ln), f.Buf.LineLen(ln), f.TabWidth)-f.Left+1)
+			if f.Notes[ln] != "" {
+				used++
+				// Never over the text; cut off when there is little room.
+				if room := tw - used; room < 12 {
+					tail = ""
+				} else if StringWidth(tail) > room {
+					tail = Fit(tail, room)
+				}
+			}
+			if w := StringWidth(tail); tail != "" && tw > 2*w || f.Notes[ln] != "" && tail != "" {
+				lw = max(1, min(used, tw-w))
 			} else {
-				dots = ""
+				tail = ""
 			}
 		}
 		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, lw, f.TabWidth, spans, f.lineMarks(ln, th), f.Carets[ln], hasSel, sel, bs, be, bg, th)
-		if dots != "" {
-			sb.WriteString(Reset + Style{FG: 250, BG: 238}.SGR() + dots + Reset)
-			sb.WriteString(strings.Repeat(" ", max(0, tw-lw-StringWidth(dots))))
+		if tail != "" {
+			sb.WriteString(Reset + ts.SGR() + tail + Reset)
+			sb.WriteString(strings.Repeat(" ", max(0, tw-lw-StringWidth(tail))))
 		}
 		sb.WriteString(Reset)
 		out = append(out, sb.String())
@@ -239,7 +256,10 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		}
 		for _, m := range marks {
 			if i >= m.Start && i < m.End {
-				st.BG = m.BG
+				if m.BG >= 0 {
+					st.BG = m.BG
+				}
+				st.Underline = st.Underline || m.Underline
 			}
 		}
 		if hasSel && inSel(sel, ln, i) {

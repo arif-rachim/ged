@@ -35,6 +35,7 @@ type diagLine struct {
 }
 
 type lspState struct {
+	diagGen int // counts new lists of problems
 	mgr     *lsp.Manager
 	specs   map[string]*lsp.Spec
 	pending map[*Document]map[lsp.Encoding][]lsp.ContentChange
@@ -360,6 +361,7 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 
 // setDiags replaces the problems one server reports for a file.
 func (m *Model) setDiags(path, server string, diags []lsp.Diagnostic) {
+	m.lsp.diagGen++
 	var list []diagLine
 	for _, dg := range diags {
 		src := dg.Source
@@ -1000,7 +1002,7 @@ func (m *Model) refreshCallItem(p *panel, n *callNode) {
 func CheckServers(w io.Writer, cfg *config.Config) {
 	specs := lsp.Specs(cfg)
 	order := []struct{ name, langs string }{
-		{"typescript", "JS/JSX/TS/TSX"}, {"python", "Python"}, {"json", "JSON"}, {"yaml", "YAML"},
+		{"typescript", "JS/JSX/TS/TSX"}, {"python", "Python"}, {"json", "JSON"}, {"css", "CSS/SCSS"}, {"html", "HTML"}, {"yaml", "YAML"},
 		{"go", "Go"}, {"bash", "Bash"}, {"markdown", "Markdown"}, {"tailwind", "Tailwind CSS"},
 	}
 	for _, o := range order {

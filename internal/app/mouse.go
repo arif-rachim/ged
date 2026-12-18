@@ -372,6 +372,11 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 		m.unfoldLine(p.Line) // the dots
 		return
 	}
+	if m.notes(d)[p.Line] != "" && mo.X > m.gutterWidth(d)+view.VisualCol(b.Line(p.Line), b.LineLen(p.Line), d.Indent.TabWidth)-d.View.Left+1 {
+		ms.dragging = false
+		m.runCommand("show-actions")
+		return
+	}
 	if _, changed := m.changeMarks(d)[p.Line]; changed && mo.X == m.gutterWidth(d)-1 {
 		ms.dragging = false
 		b.SetCursor(buffer.Pos{Line: p.Line}, false)

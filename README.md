@@ -1,7 +1,7 @@
 # ged
 
 A small, fast terminal code editor written in Go. It edits JS, JSX, TS, TSX,
-JSON, Python, YAML, XML, `.env`, Go, Bash and Markdown (plus CSS/HTML for Tailwind), uses
+JSON, Python, YAML, XML, HTML, CSS, SCSS, `.env`, Go, Bash and Markdown, uses
 WebStorm-style shortcuts, and gets code intelligence (go to definition, find
 usages, call hierarchy, hover, diagnostics, workspace symbols) from existing
 language servers over LSP.
@@ -36,7 +36,8 @@ ged --check-servers       # list language servers and versions
 | `vscode-json-language-server` | JSON | `npm i -g vscode-langservers-extracted` |
 | `yaml-language-server` | YAML (+ SchemaStore schemas) | `npm i -g yaml-language-server` |
 | `gopls` | Go | `go install golang.org/x/tools/gopls@latest` |
-| `bash-language-server` + `shellcheck` | Bash | `npm i -g bash-language-server` |
+| `bash-language-server` + `shellcheck` | Bash | `npm i -g bash-language-server shellcheck` |
+| `vscode-css-language-server`, `vscode-html-language-server` | CSS, SCSS, HTML | `npm i -g vscode-langservers-extracted` |
 | `marksman` | Markdown links and headings | [releases](https://github.com/artempyanykh/marksman/releases) |
 | `tailwindcss-language-server` | Tailwind classes in JSX/TSX/HTML/CSS | `npm i -g @tailwindcss/language-server` |
 
@@ -44,7 +45,7 @@ ged offers to install a missing server when you open a file that needs it, and
 **Code > Install language servers** lists them all. It uses `npm`, `uv` or `go`
 and puts them in `~/.local/share/ged/servers`, not in your global packages; a
 server on `PATH` wins. Enter on one installed this way updates it. `marksman`
-and `shellcheck` have to be installed by hand.
+has to be installed by hand.
 
 Every server is optional: without one, highlighting, search and Search
 Everywhere (via the built-in symbol index) still work.
@@ -100,7 +101,8 @@ cursor on a symbol, all its uses in the file are highlighted. Call hierarchy
 | Add a cursor above / below | Ctrl+Alt+Up / Down | Alt+click |
 | Go to matching bracket | Ctrl+Shift+M | Alt+B |
 | Expand a live template (`log`, `fori`, `rfc`, `def`...), next place in it | Tab | |
-| Fix or refactor: quick fixes, add import, extract, inline... | Alt+Enter | |
+| Fix or refactor: quick fixes, add import, extract, inline... | Alt+Enter | click the suggestion behind the line |
+| Next / previous problem | Alt+. / Alt+, | |
 | Parameter info (opens by itself after `(`) | Alt+P | |
 | Go to implementation / type definition | Ctrl+Alt+B / Ctrl+Shift+B | Alt+I / Alt+T |
 | Reformat file or selection | Ctrl+Alt+L | Alt+L |
@@ -168,6 +170,7 @@ hot_exit = false            # quit without asking; restore unsaved buffers next 
 mouse = true                # click, drag to select, wheel; false leaves the mouse to the terminal
 menu_bar = true             # menu bar on the top row (F10 still opens it when false)
 project_tree = true         # show the project tree at start-up
+fix_hints = true            # show the best repair behind a line with a problem
 sticky_lines = true         # keep the start of the current blocks at the top
 format_on_save = false      # reformat on Ctrl+S (never on autosave)
 eslint_on_save = false      # run eslint --fix on Ctrl+S
