@@ -135,7 +135,7 @@ func TestReplaceInFilesPreviewApplyUndo(t *testing.T) {
 	if b.Buf.Text() != "// let bar = 1\n" || h.read("b.ts") != "let foo = 1\n" {
 		t.Fatalf("dirty buffer handling: buf=%q disk=%q", b.Buf.Text(), h.read("b.ts"))
 	}
-	h.key('u', tea.ModCtrl|tea.ModShift)
+	h.key('z', tea.ModCtrl|tea.ModAlt)
 	if h.read("a.ts") != "foo()\nfoo()\n" || b.Buf.Text() != "// let foo = 1\n" {
 		t.Fatalf("undo: disk=%q buf=%q", h.read("a.ts"), b.Buf.Text())
 	}

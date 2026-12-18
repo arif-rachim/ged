@@ -4,8 +4,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/lang"
 	"github.com/arif-rachim/ged/internal/view"
@@ -284,7 +282,7 @@ func (m *Model) indent() {
 		m.blockReplace(d, s, d.Indent.Unit())
 		return
 	}
-	if len(d.carets()) == 0 && d.caretState.live == nil && (m.snippetTab(1) || m.expandTemplate()) {
+	if len(d.carets()) == 0 && d.caretState.live == nil && (m.snippetTab(1) || m.expandTemplate() || m.expandPostfix()) {
 		return
 	}
 	if !b.HasSelection() {
@@ -471,8 +469,7 @@ func (m *Model) copySelection(cut bool) {
 			b.Checkpoint()
 		}
 	}
-	m.clipboard, m.blockClip = text, ""
-	m.cmd(tea.SetClipboard(text)) // OSC 52; ignored by terminals without it
+	m.setClipboard(text, "")
 }
 
 func (m *Model) paste() {

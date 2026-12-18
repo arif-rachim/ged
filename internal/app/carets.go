@@ -4,8 +4,6 @@ import (
 	"sort"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/arif-rachim/ged/internal/buffer"
 )
 
@@ -106,7 +104,7 @@ func (d *Document) atCarets(kind string, fn func(i int)) {
 // caretCommands can run at every caret.
 func caretCommand(name string) bool {
 	switch name {
-	case "newline", "backspace", "delete", "delete-word-left", "delete-word-right", "indent", "unindent":
+	case "newline", "backspace", "delete", "delete-word-left", "delete-word-right", "indent", "unindent", "join-lines", "toggle-case":
 		return true
 	case "move-page-up", "move-page-down", "select-page-up", "select-page-down":
 		return false
@@ -184,8 +182,7 @@ func (m *Model) copyCarets(cut bool) {
 		}
 	}
 	text := strings.Join(parts, "\n")
-	m.clipboard, m.blockClip = text, ""
-	m.cmd(tea.SetClipboard(text))
+	m.setClipboard(text, "")
 	if cut && !m.readOnlyGuard(d) {
 		d.atCarets("", func(int) {
 			if d.Buf.HasSelection() {

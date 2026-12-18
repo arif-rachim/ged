@@ -67,6 +67,7 @@ type Model struct {
 	clipboard string
 	// blockClip is the clipboard text when it was copied as a block.
 	blockClip string
+	clips     []string // what was copied before, newest first
 
 	prompt *prompt
 	picker *picker
@@ -372,7 +373,7 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 		if m.runAtCarets("", k.Text) {
 			return
 		}
-		m.insertTyped(k.Text)
+		m.withTagPair(func() { m.insertTyped(k.Text) })
 		m.completionAfterKey(k.Text, "")
 		m.signatureAfterKey(k.Text)
 		return

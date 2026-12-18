@@ -113,7 +113,7 @@ All of these were run by the integration tests in this environment.
 - **Banner answers** (`R`/`K`/`D`/`X`) are plain letters while the banner is
   shown; other keys type normally.
 - **Replace in files** applies with Ctrl+Enter or Alt+Enter from the preview
-  (Enter on a preview line opens that file), and Ctrl+Shift+U undoes the
+  (Enter on a preview line opens that file), and Ctrl+Alt+Z undoes the
   whole operation. Open buffers with unsaved changes get the replacement in
   the buffer (one undo step) insdogd of on disk.
 - **Racy mtimes**: a file whose mtime is within 2 s of now is always hashed,
@@ -159,7 +159,7 @@ All of these were run by the integration tests in this environment.
   asks for the active file after changes (`pulldiag.go`).
 - Edits from actions, renames and server commands share
   `applyWorkspaceEdit`: all files are checked first, one undo step per buffer,
-  and Ctrl+Shift+U undoes everything. Actions that create, move or delete
+  and Ctrl+Alt+Z undoes everything. Actions that create, move or delete
   files are refused.
 - A formatter in the project wins over the language server. `setText` only
   touches lines that differ and keeps the cursor after the same characters.
@@ -211,6 +211,19 @@ All of these were run by the integration tests in this environment.
 - The stripe maps the whole file onto the editor's height; the part on
   screen is shaded like a scroll bar thumb. A click on a mark goes to the
   problem, elsewhere it scrolls there.
+
+## Help with typing
+
+- `Ctrl+Shift+U` changes the case, as in WebStorm; undoing a replace in
+  files moved to `Ctrl+Alt+Z`.
+- Postfix templates expand with Tab and are listed after the members of a
+  type. A member of the same name wins (`console.log`).
+- Complete statement only adds `;` in files that use semicolons.
+- The other tag of a pair is found by scanning the file on every edit
+  inside a tag's name; both edits are one undo step. An attribute or `>`
+  ends the name.
+- The clipboard history holds the last 20 copies made in ged, in memory
+  only: they may be secrets, so nothing is written to disk.
 
 ## Texts inside lines
 
@@ -399,7 +412,7 @@ All of these were run by the integration tests in this environment.
   refused rather than applied half way.
 - Open buffers get the edit in the buffer (one Ctrl+Z step each, cursor
   kept on the renamed text); other files are written to disk. The rename
-  reuses the replace-in-files record, so Ctrl+Shift+U undoes it everywhere.
+  reuses the replace-in-files record, so Ctrl+Alt+Z undoes it everywhere.
 - No preview: the language server's edit is exact, and the undo covers it.
 
 ## Mouse (Phase 5)
