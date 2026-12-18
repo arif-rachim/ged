@@ -136,6 +136,13 @@ func New(opts Options) *Model {
 		services: !opts.NoServices,
 		send:     func(tea.Msg) {},
 	}
+	themeErr := ""
+	if th, ok := view.Themes[cfg.Theme]; ok {
+		m.theme = th
+	} else if cfg.Theme != "" {
+		themeErr = "Unknown theme " + strconv.Quote(cfg.Theme) + ": use \"webstorm-dark\" or \"classic\""
+	}
+	view.Use(m.theme)
 	if m.now == nil {
 		m.now = time.Now
 	}
@@ -163,6 +170,9 @@ func New(opts Options) *Model {
 		// Shown from the start; the cursor stays in the editor.
 		m.tree.open = true
 		m.revealInTree(false)
+	}
+	if themeErr != "" {
+		m.setError(themeErr)
 	}
 	return m
 }
@@ -478,6 +488,10 @@ func (m *Model) View() tea.View {
 	v.KeyboardEnhancements.ReportAlternateKeys = true
 	v.KeyboardEnhancements.ReportAssociatedText = true
 	v.WindowTitle = "ged — " + m.doc().Name()
+	// The terminal's own colours become the editor's, so every cell that
+	// is not painted matches.
+	v.BackgroundColor = view.RGBA(m.theme.Base.BG)
+	v.ForegroundColor = view.RGBA(m.theme.Base.FG)
 	if m.cfg.Mouse {
 		v.MouseMode = tea.MouseModeCellMotion
 	}
@@ -508,8 +522,8 @@ func (m *Model) render() ([]string, int, int) {
 	if m.menuHeight() > 0 {
 		lines = append(lines, m.renderMenuBar())
 	}
+	treeTop := len(lines) // the tree is left of the tabs, as in WebStorm
 	lines = append(lines, m.renderTabs())
-	treeTop := len(lines)
 	if m.bannerHeight() > 0 {
 		lines = append(lines, th.Banner.SGR()+view.Fit(" "+m.bannerText(), mw)+view.Reset)
 	}
@@ -532,12 +546,15 @@ func (m *Model) render() ([]string, int, int) {
 		if m.panel.info != "" {
 			title += "  " + m.panel.info
 		}
-		hs := th.TabIdle
+		// A tool window: its name in bold, underlined in blue when it has
+		// the focus, the rest of the title dimmed.
+		hs := th.PanelHead
 		if m.panel.focused {
-			hs = th.TabActive
+			hs.Underline, hs.UL = true, th.TabUnder
 			cx, cy = -1, -1
 		}
-		lines = append(lines, hs.SGR()+view.Fit(title, mw)+view.Reset)
+		name := view.Fit(" "+m.panel.title+" ", min(mw, view.StringWidth(m.panel.title)+2))
+		lines = append(lines, hs.SGR()+name+th.PanelDim.SGR()+view.Fit(strings.TrimPrefix(title, " "+m.panel.title), mw-view.StringWidth(name))+view.Reset)
 		lines = append(lines, m.panel.list.Render(mw, ph-1, th)...)
 	}
 	if tw := m.treeWidth(); tw > 0 {
@@ -569,40 +586,50 @@ func (m *Model) render() ([]string, int, int) {
 	return lines, cx, cy
 }
 
+// renderStatus draws the status bar as WebStorm does: where the file is
+// on the left ("project › src › file"), messages after it, and the
+// cursor, language, branch and servers on the right.
 func (m *Model) renderStatus() string {
 	th := m.theme
 	d := m.doc()
-	left := " " + d.Path
+	left := " " + filepath.Base(m.root)
 	if d.Untitled() {
-		left = " [untitled]"
+		left += " › untitled"
+	} else {
+		for _, p := range strings.Split(filepath.ToSlash(d.Path), "/") {
+			left += " › " + p
+		}
 	}
+	var flags []string
 	if d.Buf.Dirty() {
-		left += " [+]"
+		flags = append(flags, "[+]")
 	}
 	if d.Conflict {
-		left += " [conflict]"
+		flags = append(flags, "[conflict]")
 	}
 	if d.Deleted {
-		left += " [deleted on disk]"
+		flags = append(flags, "[deleted on disk]")
 	}
 	if d.ReadOnly {
-		left += " [RO]"
+		flags = append(flags, "[RO]")
 	}
 	if !m.savedFlag.IsZero() && m.now().Sub(m.savedFlag) < 2*time.Second {
-		left += " ✓saved"
+		flags = append(flags, "✓saved")
 	}
-	right := ""
+	if len(flags) > 0 {
+		left += " " + strings.Join(flags, " ")
+	}
+	parts := []string{strconv.Itoa(d.Buf.Cursor.Line+1) + ":" + strconv.Itoa(d.Buf.Cursor.Col+1), d.Lang.Name}
 	if b := m.git.status.Branch; b != "" {
-		right = "git:" + view.Fit(b, min(20, view.StringWidth(b))) + "  "
+		parts = append(parts, "git:"+view.Fit(b, min(20, view.StringWidth(b))))
 	}
-	right += d.Lang.Name + "  " + strconv.Itoa(d.Buf.Cursor.Line+1) + ":" + strconv.Itoa(d.Buf.Cursor.Col+1)
 	if s := m.lspStatus(d); s != "" {
-		right += "  " + s
+		parts = append(parts, s)
 	}
 	if s := m.indexStatus(); s != "" {
-		right += "  " + s
+		parts = append(parts, s)
 	}
-	right += " "
+	right := strings.Join(parts, "   ") + " "
 	msg := m.status
 	if msg == "" {
 		msg = m.diagnosticAtCursor()
@@ -615,12 +642,11 @@ func (m *Model) renderStatus() string {
 		lw = view.StringWidth(left)
 		mid = m.width - lw - rw
 	}
-	ms := th.StatusDim
+	ms := th.Status
 	if m.statusErr {
-		ms = th.Status
-		ms.FG = 203
+		ms = th.StatusErr
 	}
-	return th.Status.SGR() + left + ms.SGR() + view.Fit("  "+msg, max(0, mid)) + th.Status.SGR() + view.Fit(right, m.width-lw-max(0, mid)) + view.Reset
+	return th.StatusDim.SGR() + left + ms.SGR() + view.Fit(view.Fit("   "+msg, max(0, mid-3)), max(0, mid)) + th.StatusDim.SGR() + view.Fit(right, m.width-lw-max(0, mid)) + view.Reset
 }
 
 // ---- opening and switching ---------------------------------------------

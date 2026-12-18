@@ -137,7 +137,7 @@ func TestRecentFilesReopensClosedTab(t *testing.T) {
 
 func TestUntitledFileAsksForName(t *testing.T) {
 	s := Start(t, Options{})
-	s.WaitFor("Project:")
+	s.WaitFor("Project  ")
 	s.Press("esc")
 	s.Type("hello")
 	s.WaitFor("hello")

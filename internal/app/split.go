@@ -194,7 +194,7 @@ func (m *Model) renderEditor(h int) []string {
 	if m.split.right {
 		left, right = there, here
 	}
-	sep := m.theme.Gutter.SGR() + "│" + view.Reset
+	sep := m.theme.Divider.SGR() + "│" + view.Reset
 	for i := range left {
 		left[i] += sep + right[i]
 	}

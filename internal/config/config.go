@@ -62,6 +62,8 @@ type Config struct {
 	// StickyLines keeps the starts of the blocks around the first visible
 	// line at the top of the editor.
 	StickyLines bool `toml:"sticky_lines"`
+	// Theme is "webstorm-dark" (the default) or "classic".
+	Theme string `toml:"theme"`
 	// InstallPrompt offers to install a missing language server.
 	InstallPrompt bool `toml:"install_prompt"`
 }

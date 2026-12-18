@@ -50,7 +50,8 @@ type mouseState struct {
 	clickCount int
 }
 
-type tabHit struct{ x0, x1, doc int }
+// tabHit is where a tab is in the tab bar; cells from close on close it.
+type tabHit struct{ x0, x1, close, doc int }
 
 type followKey struct {
 	doc            *Document
@@ -230,7 +231,7 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 			m.switchPane()
 		}
 		mo.X -= m.editorX()
-	} else if reg != regTabs {
+	} else {
 		mo.X -= m.treeWidth()
 	}
 	switch reg {
@@ -239,6 +240,11 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 			if mo.X >= h.x0 && mo.X < h.x1 && h.doc < len(m.docs) {
 				switch mo.Button {
 				case tea.MouseLeft:
+					if h.close > 0 && mo.X >= h.close {
+						m.switchTo(h.doc)
+						m.closeActive()
+						return
+					}
 					m.goToTab(h.doc)
 				case tea.MouseMiddle:
 					m.switchTo(h.doc)
@@ -477,8 +483,8 @@ func (m *Model) extendTo(p buffer.Pos) {
 // panel, which spans from below the tab bar to above the status bar.
 func (m *Model) inTree(mo tea.Mouse) bool {
 	tw := m.treeWidth()
-	top := m.menuHeight() + 1
-	bottom := top + m.bannerHeight() + m.editorHeight() + m.panelHeight()
+	top := m.menuHeight()
+	bottom := top + 1 + m.bannerHeight() + m.editorHeight() + m.panelHeight()
 	return tw > 0 && mo.X < tw && mo.Y >= top && mo.Y < bottom
 }
 
@@ -491,7 +497,7 @@ func (m *Model) treeClick(mo tea.Mouse, n int) {
 	}
 	t := m.tree
 	m.focusTree()
-	row := mo.Y - m.menuHeight() - 2 // below the tab bar and the tree's title
+	row := mo.Y - m.menuHeight() - 1 // below the tree's title
 	if row == -1 {
 		target := m.treeWidth() - 1 - view.StringWidth(treeTarget)
 		switch {

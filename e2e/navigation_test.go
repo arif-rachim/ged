@@ -11,7 +11,27 @@ import (
 )
 
 // tabBar returns the row below the menu bar, where the tabs are drawn.
-func (s *Session) tabBar() string { return s.Lines()[1] }
+// tabBar is the tab bar: the second row, right of the project tree, as
+// the names of the tabs without their icons and close buttons.
+func (s *Session) tabBar() string {
+	bar := s.Lines()[1]
+	if strings.HasPrefix(strings.TrimSpace(bar), "Project") {
+		if i := strings.Index(bar, "│"); i >= 0 {
+			bar = bar[i+len("│"):]
+		}
+	}
+	var out []string
+	for _, f := range strings.Fields(bar) {
+		if !tabIcons[f] {
+			out = append(out, f)
+		}
+	}
+	return strings.Join(out, " ")
+}
+
+// tabIcons are the file icons and the close button of tabs.
+var tabIcons = map[string]bool{"TS": true, "JS": true, "{}": true, "M↓": true, "<>": true, "#": true, "Go": true,
+	"Py": true, ">_": true, "≡": true, "$": true, "▣": true, "×": true}
 
 // tabCount matches the "active/total" counter at the right of the tab bar.
 var tabCount = regexp.MustCompile(`\s+\d+/\d+$`)
@@ -28,7 +48,10 @@ func (s *Session) waitTabs(want ...string) {
 func (s *Session) waitActive(name string) {
 	s.t.Helper()
 	s.waitScreen("active file "+name, func(string) bool {
-		return strings.HasPrefix(strings.TrimSpace(s.StatusBar()), name)
+		// "project › src › name"
+		bar := strings.TrimSpace(s.StatusBar())
+		_, path, _ := strings.Cut(bar, " › ")
+		return strings.HasPrefix(path, strings.ReplaceAll(name, "/", " › "))
 	})
 }
 
@@ -36,7 +59,7 @@ func TestProjectTreeOpensFile(t *testing.T) {
 	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
 	s.WaitFor("func main()")
 	s.Press("alt+1")
-	s.WaitFor("Project:")
+	s.WaitFor("Project  ")
 	s.WaitFor("▸ docs")
 	s.WaitFor("▸ web")
 	// Rows: docs, web, main.go, util.go; the open file is selected.
@@ -52,7 +75,7 @@ func TestProjectTreeOpensFile(t *testing.T) {
 	// Alt+1 again hides the panel.
 	s.Press("alt+1")
 	s.Press("alt+1")
-	s.WaitGone("Project:")
+	s.WaitGone("Project  ")
 }
 
 func TestProjectTreeRevealsActiveFile(t *testing.T) {
@@ -149,7 +172,7 @@ func TestMouseClickMovesCursorAndSwitchesTab(t *testing.T) {
 
 func TestMenuBarAndTreeAtStart(t *testing.T) {
 	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
-	s.WaitFor("Project:")
+	s.WaitFor("Project  ")
 	s.Click(1, 0) // File
 	s.WaitFor("Close other tabs")
 	x, y := s.Locate("Quit")

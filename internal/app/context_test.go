@@ -98,8 +98,8 @@ func TestContextMenuTree(t *testing.T) {
 	h := newHarness(t, map[string]string{"main.go": "foo\n", "src/a.ts": "foo\n"}, "main.go")
 	h.m.RunCommand("toggle-project-tree")
 	h.m.Render()
-	// Rows: src (y=3), main.go (y=4).
-	got := h.rightClick(4, 4)
+	// Rows: src (y=2), main.go (y=3).
+	got := h.rightClick(4, 3)
 	if !has(got, "Open", "Close its tab", "New file in this folder", "Copy relative path") || has(got, "Expand") {
 		t.Fatalf("file: %v", got)
 	}
@@ -107,7 +107,7 @@ func TestContextMenuTree(t *testing.T) {
 	if h.m.clipboard != "main.go" {
 		t.Fatalf("clipboard %q", h.m.clipboard)
 	}
-	got = h.rightClick(4, 3)
+	got = h.rightClick(4, 2)
 	if !has(got, "Expand", "New file in this folder", "Find in this folder") || has(got, "Open") {
 		t.Fatalf("folder: %v", got)
 	}

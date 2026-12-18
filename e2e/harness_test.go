@@ -463,6 +463,25 @@ func (s *Session) Locate(text string) (x, y int) {
 	return 0, 0
 }
 
+// tabChosen reports whether the tab called name is the chosen one of a
+// popup: drawn on a lighter ground than the popup.
+func (s *Session) tabChosen(name string) bool {
+	for y, l := range s.Lines() {
+		if i := strings.Index(l, " "+name+" "); i >= 0 {
+			x := len([]rune(l[:i])) + 1
+			c, p := s.emu.CellAt(x, y), s.emu.CellAt(x-2, y)
+			return c != nil && p != nil && c.Style.Bg != nil && fmt.Sprint(c.Style.Bg) != fmt.Sprint(p.Style.Bg)
+		}
+	}
+	return false
+}
+
+// WaitTab waits until the tab called name is the chosen one of a popup.
+func (s *Session) WaitTab(name string) {
+	s.t.Helper()
+	s.waitScreen("tab "+name, func(string) bool { return s.tabChosen(name) })
+}
+
 // StatusBar returns the bottom row of the screen.
 func (s *Session) StatusBar() string {
 	l := s.Lines()
@@ -521,6 +540,9 @@ func (s *Session) WaitFirstResult(query, want string) {
 		ls := s.Lines()
 		for i := 0; i+1 < len(ls); i++ {
 			if strings.Contains(ls[i], "› "+query) {
+				if i+2 < len(ls) && strings.Contains(ls[i+1], "───") {
+					i++ // the line under the input of a picker
+				}
 				return strings.Contains(ls[i+1], want)
 			}
 		}

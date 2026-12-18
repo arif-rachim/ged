@@ -102,7 +102,7 @@ func TestAllMenusOpen(t *testing.T) {
 
 func TestSettings(t *testing.T) {
 	s := one(t, "a.txt", "one\ntwo\n", "menu_bar = false", "project_tree = false", "[keys]", `"alt+g" = "goto-line"`, `"ctrl+d" = ""`)
-	if strings.Contains(s.Screen(), "Project:") || strings.Contains(s.Lines()[0], "File  Edit") {
+	if strings.Contains(s.Screen(), "Project  ") || strings.Contains(s.Lines()[0], "File  Edit") {
 		t.Fatalf("switched off:\n%s", s.Screen())
 	}
 	s.Press("ctrl+d") // unbound
@@ -136,7 +136,7 @@ func TestTreeTargetButton(t *testing.T) {
 	x, y = s.Locate("◉")
 	s.Click(x, y)
 	s.WaitFor("▾ web")
-	s.WaitFor("  app.ts")
+	s.WaitFor("TS app.ts")
 }
 
 func TestBackAndForward(t *testing.T) {
@@ -225,7 +225,7 @@ func TestClassPickerAndSymbolPrefix(t *testing.T) {
 	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
 	s.WaitFor("func main()")
 	s.Press("alt+c")
-	s.WaitFor("[Classes]")
+	s.WaitTab("Classes")
 	s.Type("Widget")
 	s.WaitFirstResult("Widget", "util.go:5")
 	s.Press("enter")

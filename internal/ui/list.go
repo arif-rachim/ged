@@ -8,14 +8,18 @@ import (
 
 // Item is one row of a List.
 type Item struct {
-	Badge  string // short kind marker shown first
-	Label  string
-	Hits   []int  // rune indexes in Label to emphasise (fuzzy matches)
-	Detail string // dimmed text after the label
-	Right  string // dimmed text right-aligned (e.g. key binding)
-	Indent int
-	Header bool // group header; not selectable
-	Data   any
+	Badge string // short kind marker shown first
+	// BadgeFG colours the badge (0: dimmed text); Icon, when it has a
+	// glyph, is drawn after the badge, before the label.
+	BadgeFG int
+	Icon    view.Icon
+	Label   string
+	Hits    []int  // rune indexes in Label to emphasise (fuzzy matches)
+	Detail  string // dimmed text after the label
+	Right   string // dimmed text right-aligned (e.g. key binding)
+	Indent  int
+	Header  bool // group header; not selectable
+	Data    any
 }
 
 // List is a scrollable selectable list.
@@ -108,11 +112,8 @@ func renderItem(it *Item, sel bool, width int, th *view.Theme) string {
 	base, dim, hit := th.Panel, th.PanelDim, th.PanelHit
 	if sel {
 		base = th.PanelSel
-		dim = th.PanelSel
-		dim.Dim = false
-		hit = th.PanelSel
-		hit.Bold = true
-		hit.FG = 220
+		dim.BG = base.BG
+		hit.BG = base.BG
 	}
 	if it.Header {
 		base.Bold = true
@@ -130,7 +131,18 @@ func renderItem(it *Item, sel bool, width int, th *view.Theme) string {
 	}
 	put(base, strings.Repeat("  ", it.Indent))
 	if it.Badge != "" {
-		put(dim, it.Badge+" ")
+		bs := dim
+		if it.BadgeFG != 0 {
+			bs.FG, bs.Bold = it.BadgeFG, true
+		}
+		put(bs, it.Badge)
+		put(base, " ")
+	}
+	if it.Icon.Glyph != "" {
+		is := base
+		is.FG, is.Bold = it.Icon.FG, true
+		put(is, it.Icon.Glyph)
+		put(base, " ")
 	}
 	hits := map[int]bool{}
 	for _, h := range it.Hits {

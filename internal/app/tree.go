@@ -308,16 +308,20 @@ func (m *Model) renderTree(height int) []string {
 	th := m.theme
 	w := m.treeWidth()
 	cw := w - 1 // content width; the last cell is the separator
-	sep := th.Gutter.SGR() + "│" + view.Reset
+	sep := th.Divider.SGR() + "│" + view.Reset
 	out := make([]string, 0, height)
-	hs := th.TabIdle
-	if t.focused {
-		hs = th.TabActive
-	}
+	// The title, as WebStorm's tool windows have it: the name, then the
+	// project, then the buttons on the right.
 	buttons := treeNew + treeTarget
 	bw := min(view.StringWidth(buttons), cw)
-	title := view.Fit(" Project: "+filepath.Base(m.root), cw-bw) + view.Fit(buttons, bw)
-	out = append(out, hs.SGR()+title+view.Reset+sep)
+	name := " Project "
+	hs, ds := th.PanelHead, th.PanelDim
+	if t.focused {
+		hs.Underline, hs.UL = true, th.TabUnder
+	}
+	title := hs.SGR() + view.Fit(name, min(cw-bw, view.StringWidth(name))) + ds.SGR() +
+		view.Fit(" "+filepath.Base(m.root), max(0, cw-bw-view.StringWidth(name))) + th.Chevron.SGR() + view.Fit(buttons, bw)
+	out = append(out, title+view.Reset+sep)
 	lh := height - 1
 	if t.sel < t.top {
 		t.top = t.sel
@@ -334,34 +338,34 @@ func (m *Model) renderTree(height int) []string {
 			continue
 		}
 		r := t.rows[i]
-		icon := "  "
-		if r.dir {
-			icon = "▸ "
-			if t.expanded[r.path] {
-				icon = "▾ "
-			}
-		}
 		st := th.Panel
-		if r.dir {
-			st.FG = 110
-		}
 		if r.path == active {
 			st.Bold = true
-			st.FG = 220
 		}
 		if fg, ok := m.gitStyle(r.path); ok && !r.dir {
 			st.FG = fg
 		}
 		if i == t.sel {
+			st.BG = th.TreeSelIdle
 			if t.focused {
 				st.BG = th.PanelSel.BG
-				st.FG = th.PanelSel.FG
-			} else {
-				st.BG = 238
 			}
 		}
-		text := " " + strings.Repeat("  ", r.depth) + icon + r.name
-		out = append(out, st.SGR()+view.Fit(text, cw)+view.Reset+sep)
+		cs := th.Chevron
+		cs.BG = st.BG
+		var sb strings.Builder
+		sb.WriteString(st.SGR() + " " + strings.Repeat("  ", r.depth))
+		if r.dir {
+			arrow := "▸ "
+			if t.expanded[r.path] {
+				arrow = "▾ "
+			}
+			sb.WriteString(cs.SGR() + arrow)
+		} else {
+			sb.WriteString("  " + view.FileIcon(r.name).Render(st.BG) + " ")
+		}
+		sb.WriteString(st.SGR() + r.name)
+		out = append(out, view.FitANSI(sb.String(), cw, st)+view.Reset+sep)
 	}
 	return out
 }

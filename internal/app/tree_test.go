@@ -151,19 +151,19 @@ func TestProjectTreeTargetButton(t *testing.T) {
 	h.m.rebuildTree()
 	h.selectTree("main.go")
 
-	row := []rune(strings.Split(h.screen(), "\n")[2])
+	row := []rune(strings.Split(h.screen(), "\n")[1])
 	x := strings.IndexRune(string(row), '◉')
 	if x < 0 {
 		t.Fatalf("no target button: %q", string(row))
 	}
-	h.clickAt(x, 2, 0)
+	h.clickAt(x, 1, 0)
 	tr := h.m.tree
 	if tr.rows[tr.sel].path != h.path("src/util/str.ts") || !tr.focused {
 		t.Fatalf("selected %v", tr.rows[tr.sel])
 	}
 	// The rest of the title does not move the selection.
 	h.selectTree("main.go")
-	h.clickAt(2, 2, 0)
+	h.clickAt(2, 1, 0)
 	if tr.rows[tr.sel].name != "main.go" {
 		t.Fatal("title click moved the selection")
 	}

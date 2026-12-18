@@ -278,7 +278,11 @@ func (m *Model) problemMarks(d *Document, top, h int, out map[int][]view.Mark) {
 			if r.End.Line != r.Start.Line {
 				e = d.Buf.LineLen(r.Start.Line)
 			}
-			out[dg.line] = append(out[dg.line], view.Mark{Start: r.Start.Col, End: max(e, r.Start.Col+1), BG: -1, Underline: true})
+			ul := m.theme.Error.FG
+			if dg.severity == lsp.SevWarning {
+				ul = m.theme.Warning.FG
+			}
+			out[dg.line] = append(out[dg.line], view.Mark{Start: r.Start.Col, End: max(e, r.Start.Col+1), BG: -1, Underline: true, Curly: true, UL: ul})
 		}
 	}
 }

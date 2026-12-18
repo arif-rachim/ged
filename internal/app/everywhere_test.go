@@ -18,7 +18,11 @@ var mixedProject = map[string]string{
 func labels(h *harness) []string {
 	var out []string
 	for _, it := range h.m.picker.list.Items {
-		out = append(out, it.Badge+" "+it.Label)
+		badge := it.Badge
+		if badge == "" && it.Icon.Glyph != "" {
+			badge = "F" // a file
+		}
+		out = append(out, badge+" "+it.Label)
 	}
 	return out
 }
