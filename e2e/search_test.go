@@ -162,3 +162,43 @@ func TestCommandPaletteRunsAction(t *testing.T) {
 	s.WaitGone("[Actions]")
 	s.WaitFor("Go to line[:column]")
 }
+
+func TestFindInFilesOptions(t *testing.T) {
+	s := Start(t, Options{Files: map[string]string{
+		"a.txt": "Word word1 wORD\n", "b.md": "word x1 x22\n", "main.txt": "start\n",
+	}, Args: []string{"main.txt"}})
+	s.WaitFor("start")
+	s.Press("alt+f")
+	s.Type("word")
+	s.WaitFor("a.txt")
+	s.WaitFor("b.md")
+	s.Press("alt+w") // whole word
+	s.WaitFor("[W]")
+	s.Press("alt+c") // and the same letters: only b.md is left
+	s.WaitGone("1:1  Word")
+	s.Press("alt+c", "alt+w", "alt+x")
+	for range 4 {
+		s.Press("backspace")
+	}
+	s.Type(`x\d\d`)
+	s.WaitMatch(`x1 x22`)
+	s.Press("enter")
+	s.waitActive("b.md")
+	s.WaitCursor(1, 12)
+}
+
+// A click on a result opens it, a click outside closes the popup.
+func TestPickerByMouse(t *testing.T) {
+	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
+	s.WaitFor("func main()")
+	s.Press("ctrl+p")
+	s.Type("util")
+	s.WaitFirstResult("util", "util.go")
+	_, y := s.Locate("› util")
+	s.Click(30, y+1)
+	s.waitActive("util.go")
+	s.Press("ctrl+p")
+	s.WaitFor("[Files]")
+	s.Click(1, 20)
+	s.WaitGone("[Files]")
+}

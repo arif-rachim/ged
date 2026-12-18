@@ -246,6 +246,16 @@ func (m *Model) treeKey(msg tea.KeyPressMsg) bool {
 			}
 		}
 		return true
+	case "f2", "shift+f6", "delete":
+		if row != nil && key == "delete" {
+			m.deleteFileAsk(row.path)
+		} else if row != nil {
+			m.renameFilePrompt(row.path)
+		}
+		return true
+	case "ctrl+z":
+		m.undoFileOperation()
+		return true
 	case "enter", "space":
 		if row == nil {
 			return true
@@ -338,6 +348,9 @@ func (m *Model) renderTree(height int) []string {
 		if r.path == active {
 			st.Bold = true
 			st.FG = 220
+		}
+		if fg, ok := m.gitStyle(r.path); ok && !r.dir {
+			st.FG = fg
 		}
 		if i == t.sel {
 			if t.focused {

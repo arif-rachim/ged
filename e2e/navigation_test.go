@@ -83,7 +83,7 @@ func TestTabs(t *testing.T) {
 
 	// Ctrl+E lists open tabs; pick one by name.
 	s.Press("ctrl+e")
-	s.WaitFor("Open tabs")
+	s.WaitFor("Recent files")
 	s.Type("util")
 	s.WaitFirstResult("util", "util.go")
 	s.Press("enter")

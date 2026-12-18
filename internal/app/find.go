@@ -447,6 +447,8 @@ func (m *Model) stepResult(dir int) {
 func (m *Model) marksFor(d *Document, top, h int) map[int][]view.Mark {
 	out := map[int][]view.Mark{}
 	m.occurrenceMarks(d, top, h, out)
+	m.bracketMarks(d, top, h, out)
+	m.problemMarks(d, top, h, out)
 	f := &m.find
 	if !f.active || f.query == "" {
 		return out

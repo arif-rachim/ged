@@ -2,7 +2,6 @@ package lsp
 
 import (
 	"encoding/json"
-	"regexp"
 	"strings"
 )
 
@@ -16,6 +15,32 @@ type CompletionItem struct {
 	InsertText       string          `json:"insertText"`
 	InsertTextFormat int             `json:"insertTextFormat"`
 	TextEdit         json.RawMessage `json:"textEdit,omitempty"`
+	// AdditionalTextEdits change other places, such as adding an import.
+	AdditionalTextEdits []TextEdit `json:"additionalTextEdits,omitempty"`
+	LabelDetails        struct {
+		Description string `json:"description"`
+	} `json:"labelDetails"`
+	// Raw is the item as the server sent it, to send back to resolve.
+	Raw json.RawMessage `json:"-"`
+}
+
+// UnmarshalJSON also keeps the raw item.
+func (it *CompletionItem) UnmarshalJSON(b []byte) error {
+	type plain CompletionItem
+	if err := json.Unmarshal(b, (*plain)(it)); err != nil {
+		return err
+	}
+	it.Raw = append(json.RawMessage(nil), b...)
+	return nil
+}
+
+// Info is the text shown next to the label: the module of an import, or the
+// type.
+func (it CompletionItem) Info() string {
+	if d := it.LabelDetails.Description; d != "" && (it.Detail == "" || it.Detail == "Auto-import") {
+		return d
+	}
+	return it.Detail
 }
 
 // Edit returns the item's text edit range and text. InsertReplaceEdit
@@ -41,6 +66,23 @@ func (it CompletionItem) Edit() (r Range, text string, ok bool) {
 		return r, "", false
 	}
 	return r, it.plain(e.NewText), true
+}
+
+// Snippet returns the item's text with its tab stops.
+func (it CompletionItem) Snippet() (string, []SnippetStop) {
+	s := it.InsertText
+	if len(it.TextEdit) > 0 {
+		var e struct {
+			NewText string `json:"newText"`
+		}
+		if json.Unmarshal(it.TextEdit, &e) == nil {
+			s = e.NewText
+		}
+	}
+	if it.InsertTextFormat != 2 || s == "" {
+		return "", nil
+	}
+	return ParseSnippet(s)
 }
 
 // Text is the text to insert when the item has no text edit.
@@ -74,40 +116,30 @@ func (it CompletionItem) plain(s string) string {
 	return s
 }
 
-var (
-	snipPlaceholder = regexp.MustCompile(`\$\{\d+:([^}]*)\}`)
-	snipChoice      = regexp.MustCompile(`\$\{\d+\|([^,|}]*)[^}]*\}`)
-	snipTab         = regexp.MustCompile(`\$\{\d+\}|\$\d+`)
-)
-
 // StripSnippet turns snippet syntax into plain text: placeholders keep
 // their default text, tab stops are removed.
 func StripSnippet(s string) string {
-	const dollar = "\x00"
-	s = strings.ReplaceAll(s, `\$`, dollar)
-	s = snipPlaceholder.ReplaceAllString(s, "$1")
-	s = snipChoice.ReplaceAllString(s, "$1")
-	s = snipTab.ReplaceAllString(s, "")
-	s = strings.ReplaceAll(s, `\}`, "}")
-	return strings.ReplaceAll(s, dollar, "$")
+	text, _ := ParseSnippet(s)
+	return text
 }
 
 // DecodeCompletion accepts CompletionItem[] | CompletionList | null.
-func DecodeCompletion(raw json.RawMessage) []CompletionItem {
+// incomplete means typing more can bring new items.
+func DecodeCompletion(raw json.RawMessage) (items []CompletionItem, incomplete bool) {
 	raw = json.RawMessage(strings.TrimSpace(string(raw)))
 	if len(raw) == 0 || string(raw) == "null" {
-		return nil
+		return nil, false
 	}
 	if raw[0] == '[' {
-		var items []CompletionItem
 		_ = json.Unmarshal(raw, &items)
-		return items
+		return items, false
 	}
 	var list struct {
-		Items []CompletionItem `json:"items"`
+		Items        []CompletionItem `json:"items"`
+		IsIncomplete bool             `json:"isIncomplete"`
 	}
 	_ = json.Unmarshal(raw, &list)
-	return list.Items
+	return list.Items, list.IsIncomplete
 }
 
 // CompletionKindName returns a short name for a CompletionItemKind.

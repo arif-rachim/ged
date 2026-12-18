@@ -1,16 +1,13 @@
 package app
 
 import (
-	"os"
 	"strings"
 	"unicode"
 
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/arif-rachim/ged/internal/buffer"
-	"github.com/arif-rachim/ged/internal/fileio"
 	"github.com/arif-rachim/ged/internal/lsp"
-	"github.com/arif-rachim/ged/internal/search"
 	"github.com/arif-rachim/ged/internal/ui"
 )
 
@@ -123,10 +120,7 @@ func (m *Model) renamePrompt(d *Document, c *lsp.Client, pos lsp.Position, old s
 
 func (m *Model) requestRename(d *Document, c *lsp.Client, pos lsp.Position, old, nw string) {
 	m.flushAll()
-	versions := map[*Document]int{}
-	for _, o := range m.docs {
-		versions[o] = o.Buf.Version()
-	}
+	versions := m.bufferVersions()
 	u := uri(d)
 	m.setStatus("Renaming " + old + " → " + nw + "…")
 	m.cmd(func() tea.Msg {
@@ -142,85 +136,15 @@ func (m *Model) onRename(msg lspRenameMsg) {
 		m.setError("rename: " + msg.err.Error())
 		return
 	}
-	files, err := msg.edit.Files()
-	if err != nil {
-		m.setError("rename: " + err.Error())
-		return
-	}
-	if len(files) == 0 {
+	if files, err := msg.edit.Files(); err == nil && len(files) == 0 {
 		m.setStatus("Rename: the server found nothing to change")
 		return
 	}
-	// Check everything first so a rename is applied completely or not at all.
-	type planned struct {
-		doc   *Document // open buffer, or nil
-		edits []lsp.RuneEdit
-		fc    search.FileChange // files that are not open
+	total, n, ok := m.applyWorkspaceEdit("Rename", msg.edit, msg.c.Encoding, msg.versions)
+	if ok {
+		m.setStatus("Renamed " + msg.old + " → " + msg.new + ": " + plural(total, "occurrence") + " in " + plural(n, "file") +
+			". Undo all with " + m.keyHint("undo-replace-in-files"))
 	}
-	var plan []planned
-	total := 0
-	for _, f := range files {
-		abs := lsp.URIToPath(f.URI)
-		if i := m.findDoc(abs); i >= 0 {
-			d := m.docs[i]
-			if v, ok := msg.versions[d]; !ok || v != d.Buf.Version() {
-				m.setError("Rename cancelled: " + d.Name() + " changed while renaming. Try again.")
-				return
-			}
-			if d.ReadOnly {
-				m.setError("Rename cancelled: " + d.Name() + " is read-only")
-				return
-			}
-			re, err := lsp.ToRuneEdits(f.Edits, msg.c.Encoding, d.Buf.Line)
-			if err != nil {
-				m.setError("rename: " + d.Name() + ": " + err.Error())
-				return
-			}
-			plan = append(plan, planned{doc: d, edits: re})
-			total += len(re)
-			continue
-		}
-		data, err := os.ReadFile(abs)
-		if err != nil {
-			m.setError("rename: " + err.Error())
-			return
-		}
-		if fileio.IsReadOnly(abs) {
-			m.setError("Rename cancelled: " + relPath(m.root, abs) + " is read-only")
-			return
-		}
-		nt, err := lsp.ApplyEdits(string(data), f.Edits, msg.c.Encoding)
-		if err != nil {
-			m.setError("rename: " + relPath(m.root, abs) + ": " + err.Error())
-			return
-		}
-		plan = append(plan, planned{fc: search.FileChange{Path: abs, Old: string(data), New: nt, Count: len(f.Edits)}})
-		total += len(f.Edits)
-	}
-
-	rec := &replaceRecord{buffers: map[*Document]int{}}
-	var failed []string
-	for _, p := range plan {
-		if p.doc != nil {
-			applyRuneEdits(p.doc.Buf, p.edits)
-			rec.buffers[p.doc] = p.doc.Buf.Version()
-			continue
-		}
-		if err := fileio.Write(p.fc.Path, []byte(p.fc.New)); err != nil {
-			failed = append(failed, relPath(m.root, p.fc.Path)+": "+err.Error())
-			continue
-		}
-		rec.disk = append(rec.disk, p.fc)
-		m.indexFile(p.fc.Path)
-	}
-	m.externalChanges(diskPaths(rec.disk))
-	m.project.lastReplace = rec
-	if len(failed) > 0 {
-		m.setError("Rename partly failed (" + strings.Join(failed, "; ") + "). Undo with " + m.keyHint("undo-replace-in-files"))
-		return
-	}
-	m.setStatus("Renamed " + msg.old + " → " + msg.new + ": " + plural(total, "occurrence") + " in " + plural(len(plan), "file") +
-		". Undo all with " + m.keyHint("undo-replace-in-files"))
 }
 
 // applyRuneEdits applies edits (sorted last to first) as one undo step and

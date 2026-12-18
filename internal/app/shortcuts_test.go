@@ -44,7 +44,7 @@ func TestShortcutHelpListsAllKeys(t *testing.T) {
 		t.Fatal("prompt keys missing")
 	}
 	heads := strings.Join(shortcutHeaders(h), "|")
-	if heads != "File and tabs|Editing|Cursor and selection|Search|Navigation|Code intelligence|Tool windows|Help|Inside prompts and popups" {
+	if heads != "File and tabs|Editing|Cursor and selection|Search|Navigation|Code intelligence|Run|Git|Tool windows|Help|Inside prompts and popups" {
 		t.Fatalf("sections = %s", heads)
 	}
 	// Every bound command is listed somewhere.

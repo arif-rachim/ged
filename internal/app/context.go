@@ -54,6 +54,9 @@ func (m *Model) contextClick(mo tea.Mouse) {
 }
 
 func (m *Model) editorContext(mo tea.Mouse, row int) {
+	if m.inOtherPane(mo.X) {
+		m.switchPane()
+	}
 	d := m.doc()
 	b := d.Buf
 	if m.panel != nil {
@@ -62,12 +65,12 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 	m.tree.focused = false
 	m.focus = focusEditor
 	// A click inside the selection keeps it, so it can be cut or copied.
-	p, _ := m.posAt(mo.X-m.treeWidth(), row)
+	p, _ := m.posAt(mo.X-m.editorX(), row)
 	block := d.blockSel()
 	if block != nil {
 		first, last := block.lines()
 		left, right := block.cols()
-		if l, c := m.blockCell(mo.X-m.treeWidth(), row); l < first || l > last || c < left || c >= right {
+		if l, c := m.blockCell(mo.X-m.editorX(), row); l < first || l > last || c < left || c >= right {
 			block = nil
 		}
 	}
@@ -103,6 +106,12 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 			if c.Has("hoverProvider") {
 				code = append(code, m.cmdItem("hover", ""))
 			}
+			if c.Has("implementationProvider") {
+				code = append(code, m.cmdItem("goto-implementation", ""))
+			}
+			if c.Has("typeDefinitionProvider") {
+				code = append(code, m.cmdItem("goto-type", ""))
+			}
 			if c.Has("renameProvider") && !d.ReadOnly {
 				code = append(code, m.cmdItem("rename-symbol", ""))
 			}
@@ -121,12 +130,18 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 	}
 
 	if !d.ReadOnly && block == nil {
+		if c := m.primary(d); c != nil && c.Has("codeActionProvider") {
+			more = append(more, m.cmdItem("show-actions", ""))
+		}
+		if m.formatTool(d) != nil || m.formatServer(d) != nil {
+			more = append(more, m.cmdItem("reformat", ""))
+		}
 		if lineComment(d.Lang) != "" {
 			more = append(more, m.cmdItem("toggle-comment", ""))
 		}
 		more = append(more, m.cmdItem("duplicate-line", ""))
 	}
-	m.openContextMenu(mo.X, mo.Y, edit, code, more, m.revealItem(d))
+	m.openContextMenu(mo.X, mo.Y, edit, code, more, m.runItems(d, p.Line), m.gitItems(d, p.Line), m.revealItem(d))
 }
 
 func (m *Model) tabContext(mo tea.Mouse) {
@@ -139,6 +154,11 @@ func (m *Model) tabContext(mo tea.Mouse) {
 	if len(m.docs) > 1 {
 		closing = append(closing, m.cmdItem("close-other-tabs", ""))
 	}
+	if m.split.on {
+		closing = append(closing, m.cmdItem("split-right", "Show on the other side"), m.cmdItem("unsplit", ""))
+	} else {
+		closing = append(closing, m.cmdItem("split-right", ""))
+	}
 	if m.active > 0 {
 		move = append(move, m.cmdItem("move-tab-left", ""))
 	}
@@ -147,9 +167,10 @@ func (m *Model) tabContext(mo tea.Mouse) {
 	}
 	var paths []menuItem
 	if !d.Untitled() {
-		paths = append(m.revealItem(d), m.pathItems(d.Abs)...)
+		paths = append(m.revealItem(d), m.cmdItem("rename-file", ""), m.cmdItem("local-history", ""))
+		paths = append(paths, m.pathItems(d.Abs)...)
 	}
-	m.openContextMenu(mo.X, mo.Y, file, closing, move, paths)
+	m.openContextMenu(mo.X, mo.Y, file, closing, move, m.gitItems(d, -1), paths)
 }
 
 func (m *Model) treeContext(mo tea.Mouse) {
@@ -160,7 +181,7 @@ func (m *Model) treeContext(mo tea.Mouse) {
 	if row < 0 || i >= len(t.rows) {
 		// The title or the empty part: the project itself.
 		m.openContextMenu(mo.X, mo.Y,
-			append([]menuItem{{label: "New file", run: func() { m.newFileIn(m.root) }}}, m.folderSearchItems(m.root)...),
+			append([]menuItem{{label: "New file", run: func() { m.newFileIn(m.root) }}, {label: "New folder", run: func() { m.newFolderIn(m.root) }}}, m.folderSearchItems(m.root)...),
 			m.revealItem(m.doc()),
 			[]menuItem{{label: "Hide project tree", run: func() { t.open, t.focused = false, false }}})
 		return
@@ -182,7 +203,7 @@ func (m *Model) treeContext(mo tea.Mouse) {
 		}
 		m.openContextMenu(mo.X, mo.Y, first,
 			[]menuItem{{label: "New file in this folder", run: func() { m.newFileIn(filepath.Dir(r.path)) }}},
-			m.pathItems(r.path))
+			m.fileItems(r.path), m.pathItems(r.path))
 		return
 	}
 	label := "Expand"
@@ -191,8 +212,8 @@ func (m *Model) treeContext(mo tea.Mouse) {
 	}
 	m.openContextMenu(mo.X, mo.Y,
 		[]menuItem{{label: label, key: "Enter", run: func() { m.toggleFolder(r.path) }}},
-		append([]menuItem{{label: "New file in this folder", run: func() { m.newFileIn(r.path) }}}, m.folderSearchItems(r.path)...),
-		m.pathItems(r.path))
+		append([]menuItem{{label: "New file in this folder", run: func() { m.newFileIn(r.path) }}, {label: "New folder", run: func() { m.newFolderIn(r.path) }}}, m.folderSearchItems(r.path)...),
+		m.fileItems(r.path), m.pathItems(r.path))
 }
 
 // panelContext is the menu of row i of the results panel (-1: its title).
@@ -218,7 +239,11 @@ func (m *Model) panelContext(mo tea.Mouse, i int) {
 		}
 	}
 	if p.apply != nil {
-		apply = append(apply, menuItem{label: "Apply all replacements", key: "Alt+Enter", run: p.apply})
+		label := p.applyLabel
+		if label == "" {
+			label = "Apply all replacements"
+		}
+		apply = append(apply, menuItem{label: label, key: "Alt+Enter", run: p.apply})
 	}
 	m.openContextMenu(mo.X, mo.Y, row, apply, []menuItem{{label: "Close panel", run: func() {
 		m.panel = nil
@@ -232,6 +257,14 @@ func (m *Model) revealItem(d *Document) []menuItem {
 		return nil
 	}
 	return []menuItem{m.cmdItem("reveal-in-project-tree", "")}
+}
+
+// fileItems change a file or folder of the tree.
+func (m *Model) fileItems(path string) []menuItem {
+	return []menuItem{
+		{label: "Rename or move", key: "F2", run: func() { m.renameFilePrompt(path) }},
+		{label: "Delete", key: "Delete", run: func() { m.deleteFileAsk(path) }},
+	}
 }
 
 func (m *Model) pathItems(abs string) []menuItem {

@@ -39,6 +39,9 @@ type Config struct {
 	// IgnoreDirs are skipped by project search and the symbol index.
 	IgnoreDirs []string          `toml:"ignore_dirs"`
 	Servers    map[string]Server `toml:"servers"`
+	// Templates are live templates: language id -> abbreviation -> text
+	// with $1, ${2:default} and $0. An empty text removes a built-in one.
+	Templates map[string]map[string]string `toml:"templates"`
 	// BackupDir overrides the crash-recovery directory.
 	BackupDir string `toml:"backup_dir"`
 	// PollInterval in ms for the mtime polling fallback (0 = default 2000).
@@ -50,6 +53,17 @@ type Config struct {
 	MenuBar bool `toml:"menu_bar"`
 	// ProjectTree opens the project tree at start-up.
 	ProjectTree bool `toml:"project_tree"`
+	// FormatOnSave reformats on Ctrl+S (not on autosave); EslintOnSave runs
+	// eslint --fix first.
+	FormatOnSave bool `toml:"format_on_save"`
+	EslintOnSave bool `toml:"eslint_on_save"`
+	// FixHints shows the best repair of a problem behind its line.
+	FixHints bool `toml:"fix_hints"`
+	// StickyLines keeps the starts of the blocks around the first visible
+	// line at the top of the editor.
+	StickyLines bool `toml:"sticky_lines"`
+	// InstallPrompt offers to install a missing language server.
+	InstallPrompt bool `toml:"install_prompt"`
 }
 
 // DefaultIgnoreDirs is the default skip list.
@@ -58,13 +72,16 @@ var DefaultIgnoreDirs = []string{"node_modules", ".git", "dist", "build", "__pyc
 // Default returns the built-in configuration.
 func Default() *Config {
 	return &Config{
-		Autosave:    Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
-		Mouse:       true,
-		MenuBar:     true,
-		ProjectTree: true,
-		IgnoreDirs:  append([]string(nil), DefaultIgnoreDirs...),
-		Keys:        map[string]string{},
-		Servers:     map[string]Server{},
+		Autosave:      Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
+		Mouse:         true,
+		MenuBar:       true,
+		ProjectTree:   true,
+		InstallPrompt: true,
+		StickyLines:   true,
+		FixHints:      true,
+		IgnoreDirs:    append([]string(nil), DefaultIgnoreDirs...),
+		Keys:          map[string]string{},
+		Servers:       map[string]Server{},
 	}
 }
 
@@ -106,4 +123,16 @@ func StateDir() string {
 	}
 	home, _ := os.UserHomeDir()
 	return filepath.Join(home, ".local", "state", "ged")
+}
+
+// DataDir returns ~/.local/share/ged, where ged installs language servers.
+func DataDir() string {
+	if x := os.Getenv("XDG_DATA_HOME"); x != "" {
+		return filepath.Join(x, "ged")
+	}
+	if d, err := os.UserCacheDir(); err == nil && os.Getenv("HOME") == "" {
+		return filepath.Join(d, "ged", "data")
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".local", "share", "ged")
 }

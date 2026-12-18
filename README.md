@@ -26,14 +26,16 @@ ged is for that moment. It is one binary that behaves like the IDE you already k
 ## Highlights
 
 - **The shortcuts you already know.** `Shift` `Shift`, `Ctrl+B`, `Alt+F7`, `Shift+F6`, `Ctrl+Shift+F`: the WebStorm keymap, with an `Alt` fallback for every key a terminal cannot send.
-- **Real code intelligence.** Go to definition, find usages, call hierarchy, hover, diagnostics, rename and autocomplete come from the language servers you already have installed.
+- **Real code intelligence.** Go to definition, find usages, call hierarchy, hover, diagnostics, rename and autocomplete come from language servers; ged offers to install a missing one.
+- **Suggested fixes.** The best repair for a problem shows behind its line; `Alt+Enter` applies it or lists the others.
+- **Git, tests and scripts built in.** Commit, blame and file history, and run a test or a `package.json` script without leaving the editor.
 - **Useful with zero servers.** Highlighting, find in files and Search Everywhere work out of the box through a built-in symbol index. Every language server is optional.
 - **Project-wide search and replace.** Find in files searches while you type. Replace in files shows a preview first and can be undone with one key.
 - **A full mouse, if you want it.** Menu bar, right-click menus, tabs, a project tree, and rectangular selection with `Ctrl+drag`.
 - **Hard to lose work.** Autosave, crash-recovery backups, and an optional hot exit that restores unsaved buffers on the next start.
 - **Runs everywhere.** Ready-made binaries for Linux, macOS and Windows, on amd64 and arm64.
 
-**Languages:** JS, JSX, TS, TSX, JSON, Python, YAML, XML, `.env`, Go, Bash and Markdown, plus CSS/HTML for Tailwind.
+**Languages:** JS, JSX, TS, TSX, JSON, Python, YAML, XML, HTML, CSS, SCSS, `.env`, Go, Bash and Markdown.
 
 ## Install
 
@@ -97,14 +99,35 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Go to definition | `Ctrl+B`, `F12` | |
 | Find usages | `Alt+F7` | `Ctrl+Alt+U` |
 | Call hierarchy (callers, and their callers) | `Ctrl+Alt+H` | `Alt+H` |
+| Rename or move, delete, in the project tree (`Ctrl+Z` there undoes it) | `F2`, `Delete` | |
+| Set or remove bookmark / list them | `F11` / `Shift+F11` | `Alt+Shift+B` / `Alt+Shift+K` |
+| Problems in the whole project | `Alt+Shift+E` | |
+| Local history, TODO and FIXME list | File and Code menus | |
+| Git: commit / list commits (more in the Git menu: changes, blame, file history) | `Alt+0` / `Alt+9` | |
+| Next / previous change since the last commit | `Ctrl+Alt+Shift+Down` / Up | click the bar beside the line |
+| Split editor, go to the other side / close the split | `Alt+\` / `Alt+Shift+\` | |
+| Fold / unfold block | `Alt+-` / `Alt+=` | click the arrow left of the line number |
+| Run a package.json script, program or tests / run the last one again | `Alt+X` / `Shift+F10` | click ▶ beside a test or script |
+| Run the test at the cursor / stop | `Alt+Shift+X` / `Ctrl+F2` | `Ctrl+Shift+F10` |
+| Move line up / down | `Alt+Shift+Up` / Down | |
+| Extend / shrink selection (word, argument, call, block...) | `Alt+Up` / `Alt+Down` | |
+| Add a cursor at the next occurrence / remove the last | `Alt+J` / `Alt+Shift+J` | `Ctrl+Alt+Shift+J`: all |
+| Add a cursor above / below | `Ctrl+Alt+Up` / Down | Alt+click |
+| Go to matching bracket | `Ctrl+Shift+M` | `Alt+B` |
+| Expand a live template (`log`, `fori`, `rfc`, `def`...), next place in it | `Tab` | |
+| Fix or refactor: quick fixes, add import, extract, inline... | `Alt+Enter` | click the suggestion behind the line |
+| Next / previous problem | `Alt+.` / `Alt+,` | |
+| Parameter info (opens by itself after `(`) | `Alt+P` | |
+| Go to implementation / type definition | `Ctrl+Alt+B` / `Ctrl+Shift+B` | `Alt+I` / `Alt+T` |
+| Reformat file or selection | `Ctrl+Alt+L` | `Alt+L` |
 | Rename symbol (whole project, via the language server) | `Shift+F6` | `F2` |
 | Hover | `Ctrl+K` | |
-| Autocomplete (opens by itself while typing; `Tab` accepts, `↑`/`↓` choose, `Esc` closes) | `Ctrl+Space` | |
+| Autocomplete (opens by itself while typing; `Tab` or `Enter` accepts, `↑`/`↓` choose, `Esc` closes) | `Ctrl+Space` | |
 | Problems in file | `Alt+E` | |
 | Back / Forward to where you were | `Alt+Left` / `Alt+Right` | `Ctrl+Alt+Left` / `Right`, `Alt+[` / `Alt+]` |
 | Next / previous result | `F3` / `Shift+F3` | |
 | Next / previous tab | `Ctrl+PgDn` / `Ctrl+PgUp` | `Ctrl+Tab` / `Ctrl+Shift+Tab` (kitty terminals) |
-| List open tabs and jump to one (`Enter` = previous tab) | `Ctrl+E` | |
+| Recent files: open tabs, then closed ones (`Enter` = previous tab) | `Ctrl+E` | |
 | Move tab left / right | `Alt+Shift+Left` / `Alt+Shift+Right` | `Ctrl+Shift+PgUp` / `Ctrl+Shift+PgDn` |
 | Close tab | `Ctrl+W` | |
 | Close other tabs (keeps tabs with unsaved changes) | Find action: "Close other tabs" | |
@@ -142,14 +165,19 @@ ged talks to standard language servers over LSP. Run `ged --check-servers` to se
 | `vscode-json-language-server` | JSON | `npm i -g vscode-langservers-extracted` |
 | `yaml-language-server` | YAML (+ SchemaStore schemas) | `npm i -g yaml-language-server` |
 | `gopls` | Go | `go install golang.org/x/tools/gopls@latest` |
-| `bash-language-server` + `shellcheck` | Bash | `npm i -g bash-language-server` |
+| `bash-language-server` + `shellcheck` | Bash | `npm i -g bash-language-server shellcheck` |
+| `vscode-css-language-server`, `vscode-html-language-server` | CSS, SCSS, HTML | `npm i -g vscode-langservers-extracted` |
 | `marksman` | Markdown links and headings | [releases](https://github.com/artempyanykh/marksman/releases) |
 | `tailwindcss-language-server` | Tailwind classes in JSX/TSX/HTML/CSS | `npm i -g @tailwindcss/language-server` |
+
+ged offers to install a missing server when you open a file that needs it, and **Code > Install language servers** lists them all. It uses `npm`, `uv` or `go` and puts them in `~/.local/share/ged/servers`, not in your global packages; a server on `PATH` wins. `Enter` on one installed this way updates it. `marksman` has to be installed by hand.
 
 **Every server is optional.** Without one, highlighting, search and Search Everywhere (via the built-in symbol index) still work.
 
 - **Find usages** groups results by file and by the function around them. With a server the results are exact. Without one, ged matches names in files of the same language (comments are skipped) and says "text match" in the title.
 - **Highlight under cursor:** with the cursor on a symbol, all its uses in the file are highlighted.
+- **Autocomplete** also adds the import of a suggestion from another file or package. Without a server it suggests names from the open files.
+- **Reformat** uses the project's own Prettier when `node_modules` has it, ruff or black for Python and shfmt for Bash, else the language server.
 - **Call hierarchy** (who calls this function, who calls them...) needs a server.
 
 ## Mouse
@@ -173,6 +201,11 @@ hot_exit = false      # quit without asking; restore unsaved buffers next start
 mouse = true          # click, drag to select, wheel; false leaves the mouse to the terminal
 menu_bar = true       # menu bar on the top row (F10 still opens it when false)
 project_tree = true   # show the project tree at start-up
+fix_hints = true      # show the best repair behind a line with a problem
+sticky_lines = true   # keep the start of the current blocks at the top
+format_on_save = false  # reformat on Ctrl+S (never on autosave)
+eslint_on_save = false  # run eslint --fix on Ctrl+S
+install_prompt = true # offer to install a missing language server
 
 [autosave]
 on_focus_lost = true
@@ -185,6 +218,9 @@ autosave_exclude = ["*.lock"]
 [keys]
 "ctrl+k" = "hover"    # any command name; "" unbinds
 "alt+g" = "goto-line"
+
+[templates.javascript]   # also for TypeScript, JSX and TSX
+todo = "// TODO(${1:me}): $0"  # type todo, press Tab; "" removes a built-in one
 
 [servers.python]
 commands = [["pyright-langserver", "--stdio"]]
@@ -206,7 +242,7 @@ go test ./e2e/ -v                  # only the end-to-end tests
 go vet ./... && staticcheck ./...
 ```
 
-The end-to-end tests in `e2e/` build the real `ged` binary, run it in a pseudo terminal (Linux and macOS) and drive it with keys and mouse clicks the way a user would, then check the screen and the files on disk. They start ged with a clean `HOME` and a `PATH` without language servers, so they behave the same on every machine; the tests in `e2e/lsp_test.go` add `gopls` when it is installed. The CI workflow (`.github/workflows/ci.yml`) runs everything on each pull request.
+The end-to-end tests in `e2e/` build the real `ged` binary, run it in a pseudo terminal (Linux and macOS) and drive it with keys and mouse clicks the way a user would, then check the screen and the files on disk. They start ged with a clean `HOME` and a `PATH` without language servers, so they behave the same on every machine; the language-server tests use the servers that are installed and skip the others. The CI workflow (`.github/workflows/ci.yml`) runs everything on each pull request.
 
 Design notes are in [docs/decisions.md](docs/decisions.md), phase notes in [docs/progress.md](docs/progress.md).
 

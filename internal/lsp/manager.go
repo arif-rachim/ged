@@ -15,6 +15,8 @@ type Manager struct {
 	Specs map[string]*Spec
 	// Notify receives server notifications (from reader goroutines).
 	Notify func(Notification)
+	// ApplyEdit makes a change a server asks for.
+	ApplyEdit func(c *Client, label string, we WorkspaceEdit) bool
 	// Ready is called (from a goroutine) when a server finished initialize.
 	Ready func(*Client)
 	// Failed is called when a server is missing, fails to start or exits.
@@ -81,7 +83,7 @@ func (m *Manager) start(k serverKey, spec *Spec, cmd []string) {
 	defer cancel()
 	c, err := Start(ctx, StartOptions{
 		Name: spec.Name, Command: cmd, Root: k.root, InitOptions: spec.InitOptions,
-		Settings: spec.Settings, Notify: m.Notify, Stderr: m.Stderr,
+		Settings: spec.Settings, Notify: m.Notify, ApplyEdit: m.ApplyEdit, Stderr: m.Stderr,
 	})
 	m.mu.Lock()
 	delete(m.starting, k)
@@ -133,6 +135,17 @@ func (m *Manager) Starting() int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	return len(m.starting)
+}
+
+// Forget lets a server that was missing or failed be started again.
+func (m *Manager) Forget(name string) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for k := range m.dead {
+		if k.name == name {
+			delete(m.dead, k)
+		}
+	}
 }
 
 // Restart shuts every server down and forgets failures so they start again.

@@ -25,15 +25,24 @@ const (
 
 // Document is one open file.
 type Document struct {
-	Path     string // as shown (relative to the project root when possible)
-	Abs      string // absolute path; empty for untitled buffers
-	Buf      *buffer.Buffer
-	Lang     *lang.Language
-	Indent   lang.Indent
-	View     view.Viewport
-	WantCol  int // preferred visual column for up/down; -1 = none
-	ReadOnly bool
-	block    *blockSel // column selection; read it through blockSel()
+	Path       string // as shown (relative to the project root when possible)
+	Abs        string // absolute path; empty for untitled buffers
+	Buf        *buffer.Buffer
+	Lang       *lang.Language
+	Indent     lang.Indent
+	View       view.Viewport
+	WantCol    int // preferred visual column for up/down; -1 = none
+	ReadOnly   bool
+	block      *blockSel  // column selection; read it through blockSel()
+	caretState caretState // more cursors; read them through carets()
+	snippet    *snippetState
+	bracket    bracketState
+	selSteps   []selStep // for shrinking the selection again
+	blame      *blameState
+	folds      foldState
+	runMarks   runMarks
+
+	stickyLines stickyState // cache of sticky()
 
 	// Disk is what we believe is on disk (set on load and save).
 	Disk fileio.Fingerprint

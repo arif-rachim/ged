@@ -97,6 +97,14 @@ type Model struct {
 	menu      menuState
 	mouse     mouseState
 	occur     occurState
+	bookmarks []bookmark
+	hadState  bool // the project had a state file
+	git       *gitState
+	split     splitState
+	run       runState
+	hint      hintState
+	checked   checkKey
+	fileUndo  func() error // takes back the last rename or delete
 	// tabHits are the tab bar cells of each tab, from the last render.
 	tabHits []tabHit
 	// followed is the state the viewport last followed the cursor for;
@@ -138,10 +146,12 @@ func New(opts Options) *Model {
 	}
 	m.registerCommands()
 	m.initFiles()
+	m.initGit()
 	m.initProject()
 	m.initLSP()
 	m.initSymbols()
 	m.initTree()
+	m.loadProjectState()
 	for _, f := range opts.Files {
 		m.openAt(f.Path, f.Line, f.Col, false)
 	}
@@ -265,6 +275,9 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *Model) kittyHint() {
+	if m.status != "" {
+		return // about something the user did already
+	}
 	m.setStatus("Terminal has no kitty keyboard protocol: use Alt fallbacks for Ctrl+Shift shortcuts (Alt+F, Alt+N, Alt+A...)")
 }
 
@@ -289,6 +302,13 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 		}
 	}
 	if m.picker == nil && m.prompt == nil && m.completionKey(keymap.FromTea(k)) {
+		if m.lsp.comp == nil {
+			m.signatureAfterKey("") // a suggestion may have been accepted
+		}
+		return
+	}
+	if m.lsp.sig != nil && m.picker == nil && m.prompt == nil && keymap.FromTea(k) == "esc" {
+		m.closeSignature()
 		return
 	}
 	if m.picker != nil {
@@ -311,13 +331,21 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	}
 	key := keymap.FromTea(k)
 	if c, ok := m.keys.Lookup(key); ok {
+		if m.runAtCarets(c, "") {
+			return
+		}
 		m.runCommand(c)
 		m.completionAfterKey("", c)
+		m.signatureAfterKey("")
 		return
 	}
 	if k.Text != "" && k.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModSuper) == 0 {
+		if m.runAtCarets("", k.Text) {
+			return
+		}
 		m.insertTyped(k.Text)
 		m.completionAfterKey(k.Text, "")
+		m.signatureAfterKey(k.Text)
 		return
 	}
 	if key != "" {
@@ -344,6 +372,11 @@ func isModifierOnly(r rune) bool {
 func (m *Model) handlePaste(s string) {
 	m.closeMenu()
 	m.closeCompletion()
+	// Most terminals send a carriage return for every line break.
+	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
+	if m.picker != nil || m.prompt != nil { // one line only
+		s = strings.ReplaceAll(strings.Trim(s, "\n"), "\n", " ")
+	}
 	switch {
 	case m.picker != nil:
 		m.picker.input.Insert(s)
@@ -381,16 +414,26 @@ func (m *Model) afterUpdate() {
 	}
 	m.afterTreeUpdate()
 	d := m.doc()
-	fk := followKey{doc: d, cursor: d.Buf.Cursor, anchor: d.Buf.Anchor, version: d.Buf.Version(), h: m.editorHeight(), w: m.textWidth()}
-	if fk != m.followed {
-		line := d.Buf.Line(d.Buf.Cursor.Line)
-		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
-		d.View.Follow(d.Buf.Cursor.Line, vc, fk.h, fk.w)
-		m.followed = fk
+	if fk := m.followNow(); fk != m.followed {
+		m.follow(d, fk.h, fk.w)
+		m.followed = m.followNow()
+	}
+	if o := m.split.other.doc; m.split.on && o != d {
+		m.scheduleHighlight(o)
 	}
 	m.scheduleHighlight(d)
 	m.updateOccurrences()
+	m.updatePull()
+	m.updateGit()
+	m.updateCheck()
+	m.updateHint()
+	m.askInstall()
 	m.afterEdit()
+}
+
+func (m *Model) followNow() followKey {
+	d := m.doc()
+	return followKey{doc: d, cursor: d.Buf.Cursor, anchor: d.Buf.Anchor, version: d.Buf.Version(), h: m.editorHeight(), w: m.textWidth()}
 }
 
 // ---- layout ----------------------------------------------------------------
@@ -422,7 +465,7 @@ func (m *Model) editorHeight() int {
 }
 
 func (m *Model) textWidth() int {
-	return m.mainWidth() - view.GutterWidth(m.doc().Buf.LineCount())
+	return m.paneWidth() - m.gutterWidth(m.doc())
 }
 
 // View implements tea.Model.
@@ -472,18 +515,14 @@ func (m *Model) render() ([]string, int, int) {
 	}
 	edTop := len(lines)
 	eh := m.editorHeight()
-	lines = append(lines, view.Render(view.Frame{
-		Buf: d.Buf, Top: d.View.Top, Left: d.View.Left, Width: mw, Height: eh,
-		TabWidth: d.Indent.TabWidth, Spans: d.spans, Marks: m.marksFor(d, d.View.Top, eh),
-		Gutter: m.gutterFor(d), Block: d.blockMark(), Theme: th,
-	})...)
+	lines = append(lines, m.renderEditor(eh)...)
 	cx, cy := -1, -1
 	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {
 		line := d.Buf.Line(d.Buf.Cursor.Line)
 		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
-		cx = view.GutterWidth(d.Buf.LineCount()) + vc - d.View.Left
-		cy = edTop + d.Buf.Cursor.Line - d.View.Top
-		if cy < edTop || cy >= edTop+eh {
+		cx = m.editorX() - m.treeWidth() + m.gutterWidth(d) + vc - d.View.Left
+		cy = edTop + d.folds.row(d.Buf.Cursor.Line) - d.folds.row(d.View.Top)
+		if cy < edTop+len(m.sticky(d, d.View.Top, eh)) || cy >= edTop+eh {
 			cx, cy = -1, -1
 		}
 	}
@@ -513,6 +552,7 @@ func (m *Model) render() ([]string, int, int) {
 	}
 	lines = append(lines, m.renderStatus())
 	if m.prompt == nil && m.picker == nil {
+		m.renderSignature(lines, cx, cy)
 		m.renderHover(lines, cx, cy)
 		m.renderCompletion(lines, cx, cy)
 	}
@@ -551,7 +591,11 @@ func (m *Model) renderStatus() string {
 	if !m.savedFlag.IsZero() && m.now().Sub(m.savedFlag) < 2*time.Second {
 		left += " ✓saved"
 	}
-	right := d.Lang.Name + "  " + strconv.Itoa(d.Buf.Cursor.Line+1) + ":" + strconv.Itoa(d.Buf.Cursor.Col+1)
+	right := ""
+	if b := m.git.status.Branch; b != "" {
+		right = "git:" + view.Fit(b, min(20, view.StringWidth(b))) + "  "
+	}
+	right += d.Lang.Name + "  " + strconv.Itoa(d.Buf.Cursor.Line+1) + ":" + strconv.Itoa(d.Buf.Cursor.Col+1)
 	if s := m.lspStatus(d); s != "" {
 		right += "  " + s
 	}
@@ -635,14 +679,11 @@ func (m *Model) openAt(path string, line, col int, record bool) *Document {
 
 func (m *Model) centerCursor(d *Document) {
 	h := m.editorHeight()
-	d.View.Top = d.Buf.Cursor.Line - h/3
+	d.folds.reveal(d.Buf.Cursor.Line)
+	top := d.folds.row(d.Buf.Cursor.Line) - h/3
 	// Don't scroll past the end when the whole tail fits on screen.
-	if last := d.Buf.LineCount() - h; d.View.Top > last {
-		d.View.Top = last
-	}
-	if d.View.Top < 0 {
-		d.View.Top = 0
-	}
+	top = min(top, d.folds.row(d.Buf.LineCount()-1)+1-h)
+	d.View.Top = d.folds.line(max(0, top))
 }
 
 // goToTab is switchTo for a tab the user chose: navigate back returns.

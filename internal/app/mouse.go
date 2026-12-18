@@ -42,6 +42,7 @@ type mouseState struct {
 	// set for Ctrl: without any movement it was a Ctrl+click.
 	blockLine, blockCol int
 	moved, definition   bool
+	carets              []caret // the cursors before an Alt+click
 
 	lastAt     time.Time
 	lastX      int
@@ -125,6 +126,8 @@ func (m *Model) handleMouse(msg tea.MouseMsg) {
 			m.doc().Buf.Checkpoint()
 			if m.mouse.unit == dragBlock && !m.mouse.moved && m.mouse.definition {
 				m.runCommand("goto-definition")
+			} else if m.mouse.unit == dragBlock && !m.mouse.moved {
+				m.toggleCaret(m.mouse.carets, m.doc().Buf.Cursor)
 			}
 		}
 	}
@@ -148,6 +151,11 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 	if m.menu.open {
 		return
 	}
+	if p := m.lsp.comp; p != nil && p.box.has(mo) {
+		p.sel, p.moved = max(0, min(len(p.shown)-1, p.sel+dy)), true
+		p.top = max(min(p.top, p.sel), p.sel-p.box.listH+1)
+		return
+	}
 	if p := m.picker; p != nil {
 		p.list.Move(dy)
 		return
@@ -163,10 +171,20 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 	case regPanel, regPanelTitle:
 		m.panel.list.Move(dy)
 	case regEditor:
+		if m.inOtherPane(mo.X) {
+			o := &m.split.other
+			o.view.Top = min(o.doc.step(o.view.Top, dy), o.doc.Buf.LineCount()-1)
+			o.view.Left = max(0, o.view.Left+dx)
+			return
+		}
 		m.closeCompletion()
 		m.lsp.hover = nil
 		d := m.doc()
-		d.View.Top = max(0, min(d.View.Top+dy, d.Buf.LineCount()-1))
+		if top := d.step(d.View.Top, dy); top < d.Buf.LineCount() {
+			d.View.Top = top
+		} else {
+			d.View.Top = d.step(d.Buf.LineCount()-1, 0)
+		}
 		d.View.Left = max(0, d.View.Left+dx)
 	}
 }
@@ -194,7 +212,7 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 		m.promptClick(m.prompt, mo)
 		return
 	}
-	if m.menuClick(mo) {
+	if m.menuClick(mo) || m.completionClick(mo) {
 		return
 	}
 	if mo.Button == tea.MouseRight {
@@ -207,7 +225,12 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 		return
 	}
 	reg, row := m.regionAt(mo.Y)
-	if reg != regTabs {
+	if reg == regEditor {
+		if m.inOtherPane(mo.X) {
+			m.switchPane()
+		}
+		mo.X -= m.editorX()
+	} else if reg != regTabs {
 		mo.X -= m.treeWidth()
 	}
 	switch reg {
@@ -266,6 +289,10 @@ func (m *Model) pickerClick(p *picker, mo tea.Mouse) {
 	}
 	p.list.Sel = i
 	it := p.list.Items[i]
+	if p.onClick != nil {
+		p.onClick(&it)
+		return
+	}
 	m.closePicker()
 	if p.accept != nil {
 		p.accept(&it, false)
@@ -277,8 +304,8 @@ func (m *Model) pickerClick(p *picker, mo tea.Mouse) {
 func (m *Model) posAt(x, row int) (p buffer.Pos, inGutter bool) {
 	d := m.doc()
 	b := d.Buf
-	gw := view.GutterWidth(b.LineCount())
-	line := d.View.Top + row
+	gw := m.gutterWidth(d)
+	line := m.lineAt(d, row)
 	if line < 0 {
 		return buffer.Pos{}, x < gw
 	}
@@ -300,6 +327,7 @@ func (m *Model) posAt(x, row int) (p buffer.Pos, inGutter bool) {
 }
 
 func (m *Model) editorClick(mo tea.Mouse, row, n int) {
+	m.closeSignature()
 	if mo.Button != tea.MouseLeft {
 		return
 	}
@@ -313,11 +341,52 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 	m.tree.focused = false
 	m.focus = focusEditor
 	p, gutter := m.posAt(mo.X, row)
+	ms := &m.mouse
+	ms.dragging = true
+	if row < len(m.sticky(d, d.View.Top, m.editorHeight())) {
+		// Go to the block; the text scrolls, so this is not a drag.
+		ms.dragging = false
+		m.recordJump()
+		b.SetCursor(b.SmartHome(buffer.Pos{Line: p.Line}), false)
+		return
+	}
+	if mo.X < m.sideWidth(d) {
+		ms.dragging = false
+		m.sideClick(d, p.Line)
+		return
+	}
+	if mo.X == m.sideWidth(d) && !d.folds.has(p.Line) && m.runMark(d, p.Line) {
+		if t, ok := m.taskAt(d, p.Line); ok {
+			ms.dragging = false
+			m.startTask(t)
+			return
+		}
+	}
+	if _, ok := d.foldFrom(p.Line); ok && mo.X == m.sideWidth(d) {
+		m.mouse.dragging = false
+		m.toggleFold(p.Line)
+		return
+	}
+	if d.folds.has(p.Line) && mo.X > m.gutterWidth(d)+view.VisualCol(b.Line(p.Line), b.LineLen(p.Line), d.Indent.TabWidth)-d.View.Left {
+		m.mouse.dragging = false
+		m.unfoldLine(p.Line) // the dots
+		return
+	}
+	if m.notes(d)[p.Line] != "" && mo.X > m.gutterWidth(d)+view.VisualCol(b.Line(p.Line), b.LineLen(p.Line), d.Indent.TabWidth)-d.View.Left+1 {
+		ms.dragging = false
+		m.runCommand("show-actions")
+		return
+	}
+	if _, changed := m.changeMarks(d)[p.Line]; changed && mo.X == m.gutterWidth(d)-1 {
+		ms.dragging = false
+		b.SetCursor(buffer.Pos{Line: p.Line}, false)
+		m.openContextMenu(mo.X+m.editorX(), mo.Y, []menuItem{m.cmdItem("show-change", ""), m.cmdItem("revert-change", ""), m.cmdItem("git-diff", "")},
+			[]menuItem{m.cmdItem("prev-change", ""), m.cmdItem("next-change", "")})
+		return
+	}
 	b.Checkpoint()
 	d.WantCol = -1
 	d.block = nil
-	ms := &m.mouse
-	ms.dragging = true
 	switch {
 	case gutter:
 		ms.unit = dragLine
@@ -331,6 +400,7 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 		ms.unit = dragChar
 		b.SetCursor(p, true)
 	case mo.Mod&(tea.ModCtrl|tea.ModSuper|tea.ModAlt) != 0:
+		ms.carets = append([]caret{d.mainCaret()}, d.carets()...)
 		ms.unit = dragBlock
 		ms.blockLine, ms.blockCol = m.blockCell(mo.X, row)
 		ms.moved, ms.definition = false, mo.Mod&tea.ModAlt == 0
@@ -369,7 +439,7 @@ func (m *Model) mouseDrag(mo tea.Mouse) {
 		return
 	}
 	// Rows above or below the text area scroll by selecting past the edge.
-	x, row := mo.X-m.treeWidth(), mo.Y-m.menuHeight()-1-m.bannerHeight()
+	x, row := mo.X-m.editorX(), mo.Y-m.menuHeight()-1-m.bannerHeight()
 	if m.mouse.unit == dragBlock {
 		m.blockDrag(x, row)
 		return

@@ -1,8 +1,8 @@
 name: CI
 
 # Runs vet, unit tests and the end-to-end tests (e2e/) on every push to
-# main and on every pull request. gopls is installed so the language-server
-# end-to-end tests run too; other servers are missing and their tests skip.
+# main and on every pull request. Language servers are installed so their
+# tests run too; the tests of a missing server skip.
 on:
   push:
     branches: [main]
@@ -22,6 +22,12 @@ jobs:
           go-version-file: go.mod
       - name: Install gopls
         run: go install golang.org/x/tools/gopls@latest
+      - name: Install the other language servers
+        # The way ged does it: without install scripts.
+        run: >
+          npm install -g --ignore-scripts --no-audit --no-fund
+          @typescript/native-preview basedpyright vscode-langservers-extracted
+          yaml-language-server bash-language-server
       - name: Vet
         run: go vet ./...
       - name: Test

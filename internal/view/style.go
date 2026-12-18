@@ -56,6 +56,12 @@ const Reset = "\x1b[0m"
 
 // Theme holds the colours used by the editor.
 type Theme struct {
+	// Git: changed lines, and files in the tree.
+	GitAdded, GitModified, GitDeleted, GitNew Style
+
+	Note   Style // behind a line: how to repair it
+	Sticky int   // background of the lines that stay at the top
+
 	Text      Style
 	Syntax    map[highlight.Class]Style
 	Gutter    Style
@@ -64,6 +70,7 @@ type Theme struct {
 	Match     int // background of search matches
 	CurMatch  int // background of the current match
 	Occur     int // background of other uses of the symbol at the cursor
+	Bracket   int // background of the matching bracket
 	Status    Style
 	StatusDim Style
 	Banner    Style
@@ -107,6 +114,7 @@ var DefaultTheme = Theme{
 	Match:     58,
 	CurMatch:  130,
 	Occur:     60,
+	Bracket:   66,
 	Status:    Style{FG: 255, BG: 238},
 	StatusDim: Style{FG: 248, BG: 238},
 	Banner:    Style{FG: 16, BG: 214},
@@ -118,6 +126,14 @@ var DefaultTheme = Theme{
 	Error:     Style{FG: 196, BG: -1},
 	Warning:   Style{FG: 214, BG: -1},
 	Info:      Style{FG: 75, BG: -1},
+
+	Sticky:      236,
+	Note:        Style{FG: 222, BG: 236, Italic: true},
+	GitAdded:    Style{FG: 71, BG: -1},
+	GitModified: Style{FG: 68, BG: -1},
+	GitDeleted:  Style{FG: 167, BG: -1},
+	GitNew:      Style{FG: 173, BG: -1},
+
 	TabActive: Style{FG: 255, BG: 25, Bold: true},
 	TabIdle:   Style{FG: 248, BG: 236},
 	TabBar:    Style{FG: 244, BG: 234},

@@ -16,7 +16,38 @@ func (m *Model) registerCommands() {
 
 	// File and app.
 	r.Register("new-file", "New file", do(m.newFile))
-	r.Register("save", "Save", func() error { return m.saveDoc(m.doc(), false) })
+	r.Register("run", "Run…", do(m.pickTask))
+	r.Register("run-at-cursor", "Run test or script at cursor", do(m.runAtCursor))
+	r.Register("rerun", "Run again", do(m.rerun))
+	r.Register("stop-task", "Stop", do(m.stopTask))
+	r.Register("show-run", "Show output of the last run", do(m.showRun))
+	r.Register("next-problem", "Next problem", do(func() { m.gotoProblem(1) }))
+	r.Register("prev-problem", "Previous problem", do(func() { m.gotoProblem(-1) }))
+	r.Register("split-right", "Split editor", do(m.splitRight))
+	r.Register("unsplit", "Close split", do(m.unsplit))
+	r.Register("switch-pane", "Split, or go to the other side", do(m.switchPane))
+	r.Register("fold", "Fold block", do(func() { m.foldLine(m.doc().Buf.Cursor.Line) }))
+	r.Register("unfold", "Unfold block", do(func() { m.unfoldLine(m.doc().Buf.Cursor.Line) }))
+	r.Register("fold-all", "Fold all", do(m.foldAll))
+	r.Register("unfold-all", "Unfold all", do(func() { m.doc().folds.set(nil) }))
+	r.Register("git-commit", "Commit", do(m.commitDialog))
+	r.Register("git-diff", "Show changes in this file", do(m.gitDiffFile))
+	r.Register("git-log", "Commits", do(func() { m.gitLog(false) }))
+	r.Register("git-file-log", "Commits of this file", do(func() { m.gitLog(true) }))
+	r.Register("git-blame", "Show or hide authors (blame)", do(m.toggleBlame))
+	r.Register("show-change", "Show change at cursor", do(m.showChange))
+	r.Register("revert-change", "Revert change at cursor", do(m.revertChange))
+	r.Register("next-change", "Next change", do(func() { m.gotoChange(1) }))
+	r.Register("prev-change", "Previous change", do(func() { m.gotoChange(-1) }))
+	r.Register("rename-file", "Rename or move file", do(func() { m.renameFilePrompt(m.targetPath()) }))
+	r.Register("delete-file", "Delete file", do(func() { m.deleteFileAsk(m.targetPath()) }))
+	r.Register("undo-file-operation", "Undo rename or delete of a file", do(m.undoFileOperation))
+	r.Register("local-history", "Local history", do(m.showHistory))
+	r.Register("toggle-bookmark", "Set or remove bookmark", do(m.toggleBookmark))
+	r.Register("show-bookmarks", "Bookmarks", do(m.showBookmarks))
+	r.Register("show-project-problems", "Show problems in project", do(m.showProjectProblems))
+	r.Register("show-todos", "Show TODO and FIXME", do(m.showTodos))
+	r.Register("save", "Save", m.saveActive)
 	r.Register("save-all", "Save all", do(m.saveAll))
 	r.Register("quit", "Quit", do(m.requestQuit))
 	r.Register("close-tab", "Close tab", do(m.closeActive))
@@ -25,7 +56,7 @@ func (m *Model) registerCommands() {
 	r.Register("prev-tab", "Previous tab", do(func() { m.nextTab(-1) }))
 	r.Register("move-tab-left", "Move tab left", do(func() { m.moveTab(-1) }))
 	r.Register("move-tab-right", "Move tab right", do(func() { m.moveTab(1) }))
-	r.Register("switch-tab", "Switch to open tab", do(m.switchTabPicker))
+	r.Register("switch-tab", "Recent files and open tabs", do(m.switchTabPicker))
 	r.Register("reload-from-disk", "Reload file from disk", do(m.reloadActive))
 
 	// Editing.
@@ -49,6 +80,16 @@ func (m *Model) registerCommands() {
 		b.Cursor = b.End()
 	}))
 	r.Register("duplicate-line", "Duplicate line or selection", do(m.duplicateLine))
+	r.Register("move-lines-up", "Move line up", do(func() { m.moveLines(-1) }))
+	r.Register("move-lines-down", "Move line down", do(func() { m.moveLines(1) }))
+	r.Register("extend-selection", "Extend selection", do(m.extendSelection))
+	r.Register("shrink-selection", "Shrink selection", do(m.shrinkSelection))
+	r.Register("select-next-occurrence", "Add cursor at next occurrence", do(func() { m.selectNext(false) }))
+	r.Register("unselect-occurrence", "Remove last cursor", do(m.unselectLast))
+	r.Register("select-all-occurrences", "Add cursors at all occurrences", do(func() { m.selectNext(true) }))
+	r.Register("add-caret-above", "Add cursor above", do(func() { m.addCaretLine(-1) }))
+	r.Register("add-caret-below", "Add cursor below", do(func() { m.addCaretLine(1) }))
+	r.Register("goto-bracket", "Go to matching bracket", do(m.gotoBracket))
 	r.Register("toggle-comment", "Comment/uncomment line", do(m.toggleComment))
 	r.Register("newline", "New line", do(m.newline))
 	r.Register("backspace", "Delete previous character", do(m.backspace))
@@ -91,12 +132,19 @@ func (m *Model) registerCommands() {
 
 	// Code intelligence.
 	r.Register("goto-definition", "Go to definition", do(m.gotoDefinition))
+	r.Register("goto-implementation", "Go to implementation", do(func() { m.gotoRelated("implementation", "implementations") }))
+	r.Register("goto-type", "Go to type definition", do(func() { m.gotoRelated("typeDefinition", "type definition") }))
+	r.Register("show-actions", "Fix or refactor (show actions)", do(m.showActions))
+	r.Register("parameter-info", "Parameter info", do(m.showSignature))
+	r.Register("reformat", "Reformat code", do(m.reformat))
+	r.Register("fix-eslint", "Fix with ESLint", do(m.fixWithEslint))
 	r.Register("find-usages", "Find usages", do(m.findUsages))
 	r.Register("show-callers", "Call hierarchy (who calls this)", do(m.showCallers))
 	r.Register("rename-symbol", "Rename symbol", do(m.renameSymbol))
 	r.Register("hover", "Show hover info", do(m.hover))
 	r.Register("complete", "Show completion suggestions", do(m.triggerCompletion))
 	r.Register("show-diagnostics", "Show problems in file", do(m.showDiagnostics))
+	r.Register("install-servers", "Install language servers", do(m.showServers))
 	r.Register("restart-servers", "Restart language servers", do(m.restartServers))
 
 	// Search Everywhere family.
@@ -199,4 +247,13 @@ func (m *Model) unreliableKey(k string) bool {
 		return true
 	}
 	return strings.HasPrefix(k, "ctrl+shift+") && len(k) == len("ctrl+shift+a")
+}
+
+// CommandTitles lists everything that can be run, title by name, for tests.
+func (m *Model) CommandTitles() map[string]string {
+	out := map[string]string{}
+	for _, c := range m.cmds.All() {
+		out[c.Name] = c.Title
+	}
+	return out
 }

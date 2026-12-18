@@ -392,6 +392,11 @@ func (ix *Index) saveCache() {
 	if err := os.MkdirAll(filepath.Dir(ix.CacheFile), 0o755); err != nil {
 		return
 	}
+	// Git must not offer the cache for a commit.
+	ignore := filepath.Join(filepath.Dir(ix.CacheFile), ".gitignore")
+	if _, err := os.Stat(ignore); os.IsNotExist(err) {
+		_ = os.WriteFile(ignore, []byte("*\n"), 0o644)
+	}
 	tmp := ix.CacheFile + ".tmp"
 	f, err := os.Create(tmp)
 	if err != nil {

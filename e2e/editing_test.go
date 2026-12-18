@@ -24,6 +24,9 @@ func TestStartupShowsFileAndStatus(t *testing.T) {
 }
 
 func TestVersionFlag(t *testing.T) {
+	if coverDir != "" {
+		t.Setenv("GOCOVERDIR", coverDir)
+	}
 	out, err := execOutput(gedBin, "-version")
 	if err != nil || !strings.HasPrefix(out, "ged ") {
 		t.Fatalf("ged -version = %q, %v", out, err)
@@ -204,4 +207,43 @@ func TestColumnSelection(t *testing.T) {
 	s.Type("ok")
 	s.Press("ctrl+s")
 	s.WaitFile("a.txt", "aa ok x\nbb ok y\ncc ok z\n")
+}
+
+func TestAutocompleteWithoutServer(t *testing.T) {
+	s := Start(t, Options{Files: map[string]string{"a.ts": "const customerName = 1\nconst customerAge = 2\n"}, Args: []string{"a.ts:3"}, W: 80})
+	s.WaitCursor(3, 1)
+	s.Type("cus")
+	s.WaitFor("│ customerAge")
+	t.Log("\n" + s.Screen())
+	s.Press("down")
+	s.Press("enter")
+	s.Type(" + cust")
+	s.WaitFor("│ customerAge")
+	s.Press("tab")
+	s.Press("ctrl+s")
+	s.WaitFile("a.ts", "const customerName = 1\nconst customerAge = 2\ncustomerName + customerName")
+}
+
+func TestSeveralCursorsAndTemplates(t *testing.T) {
+	s := Start(t, Options{Files: map[string]string{"a.ts": "foo(foo);\nlast\n"}, Args: []string{"a.ts"}})
+	s.WaitCursor(1, 1)
+	s.Press("alt+j")
+	s.Press("alt+j")
+	s.WaitFor("2 cursors")
+	s.Type("ab")
+	s.WaitFor("ab(ab);")
+	s.Press("esc")
+	s.Press("ctrl+g")
+	s.Type("2\n")
+	s.WaitCursor(2, 1)
+	s.Send("\x1b[1;4A") // Alt+Shift+Up
+	s.WaitCursor(1, 1)
+	s.Press("end")
+	s.Press("enter")
+	s.Type("log")
+	s.Press("tab")
+	s.WaitFor("console.log()")
+	s.Type("1")
+	s.Press("ctrl+s")
+	s.WaitFile("a.ts", "last\nconsole.log(1);\nab(ab);\n")
 }

@@ -54,6 +54,7 @@ func (m *Model) startServices() {
 	m.startProjectWatch()
 	m.startLSP()
 	m.startIndexer()
+	go func() { m.send(m.openRepo()) }()
 }
 
 func (m *Model) shutdown() {
@@ -62,6 +63,10 @@ func (m *Model) shutdown() {
 	}
 	m.stopLSP()
 	m.stopIndexer()
+	if m.run.proc != nil {
+		m.run.proc.Kill()
+	}
+	m.saveProjectState()
 }
 
 // onDocOpened wires a newly opened document to the services.
@@ -82,12 +87,21 @@ func (m *Model) onDocClosed(d *Document) {
 		m.files.backups.Delete(d.Abs)
 	}
 	delete(m.files.backedUp, d)
+	delete(m.git.marks, d)
+	if m.split.other.doc == d {
+		m.split = splitState{}
+	}
 	m.lspDidClose(d)
 }
 
 func (m *Model) onBufferChange(d *Document, c buffer.Change) {
 	m.files.lastEdit = m.now()
 	m.files.edited = true
+	d.caretState.shift(c)
+	d.snippet.shift(c)
+	d.folds.shift(c)
+	m.shiftPane(d, c)
+	m.shiftBookmarks(d, c)
 	m.lspOnChange(d, c)
 }
 
@@ -120,6 +134,7 @@ func (m *Model) saveDoc(d *Document, auto bool) error {
 
 func (m *Model) writeDoc(d *Document) error {
 	data := []byte(d.Buf.DiskText())
+	m.keepVersion(d.Abs, data)
 	if err := fileio.Write(d.Abs, data); err != nil {
 		return err
 	}
@@ -135,6 +150,7 @@ func (m *Model) writeDoc(d *Document) error {
 	m.savedFlag = m.now()
 	m.lspDidSave(d)
 	m.indexFile(d.Abs)
+	m.refreshGit()
 	return nil
 }
 
@@ -252,6 +268,7 @@ func (m *Model) onTick(now time.Time) {
 		m.pollFiles(false)
 	}
 	m.tickLSP(now)
+	m.tickGit(now)
 }
 
 // pollFiles compares the mtime/size of open files with what we know; a
@@ -436,9 +453,14 @@ func (m *Model) bannerKey(key string) bool {
 	return false
 }
 
-func (m *Model) showDiff(title, a, b string) {
+func (m *Model) showDiff(title, a, b string) { m.showDiffOf(title, a, b, "") }
+
+// showDiffOf shows what changed from a to b. Enter opens abs, whose content
+// is b, at the line.
+func (m *Model) showDiffOf(title, a, b, abs string) {
 	lines := diff.Hunks(diff.Lines(a, b), 3)
 	items := make([]ui.Item, 0, len(lines))
+	at := 0
 	for _, l := range lines {
 		it := ui.Item{Label: string(l.Op) + " " + l.Text}
 		switch l.Op {
@@ -455,14 +477,18 @@ func (m *Model) showDiff(title, a, b string) {
 			it.Badge = " "
 			it.Label = l.Text
 		}
+		if l.B > 0 {
+			at = l.B - 1
+		}
+		if abs != "" && l.Op != 0 {
+			it.Data = resultTarget{abs: abs, line: at}
+		}
 		items = append(items, it)
 	}
 	if len(items) == 0 {
 		items = append(items, ui.Item{Label: "(no differences)"})
 	}
-	p := &panel{title: title, focused: true}
-	p.list.SetItems(items)
-	m.panel = p
+	m.showResults(title, "", items)
 }
 
 // ---- backups ----------------------------------------------------------------

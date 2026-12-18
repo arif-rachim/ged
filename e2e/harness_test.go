@@ -12,6 +12,7 @@ import (
 	"runtime"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ import (
 )
 
 // gedBin is the path of the ged binary built once by TestMain.
-var gedBin string
+var gedBin, coverDir string
 
 func TestMain(m *testing.M) {
 	os.Exit(runMain(m))
@@ -37,7 +38,12 @@ func runMain(m *testing.M) int {
 	gedBin = filepath.Join(dir, "ged")
 	_, here, _, _ := runtime.Caller(0)
 	repo := filepath.Dir(filepath.Dir(here))
-	build := exec.Command("go", "build", "-o", gedBin, "./cmd/ged")
+	args := []string{"build", "-o", gedBin}
+	// GED_COVERDIR=folder measures what these tests reach; see doc.go.
+	if coverDir = os.Getenv("GED_COVERDIR"); coverDir != "" {
+		args = append(args, "-cover", "-coverpkg=./...")
+	}
+	build := exec.Command("go", append(args, "./cmd/ged")...)
 	build.Dir = repo
 	if out, err := build.CombinedOutput(); err != nil {
 		fmt.Fprintf(os.Stderr, "building ged: %v\n%s", err, out)
@@ -86,7 +92,9 @@ type Options struct {
 	// By default PATH only holds system tool folders so no language
 	// server starts and tests are deterministic.
 	LeavePATH bool
-	W, H      int
+	// InstallPrompt lets ged offer to install missing language servers.
+	InstallPrompt bool
+	W, H          int
 }
 
 // Start creates a project folder, writes the files and launches ged.
@@ -105,12 +113,14 @@ func Start(t *testing.T, o Options) *Session {
 	}
 	home := o.Home
 	if home == "" {
-		home = t.TempDir()
+		home = tempHome(t)
 	}
 	cfgPath := filepath.Join(home, "config.toml")
-	if o.Config != "" {
-		writeFile(t, cfgPath, o.Config)
+	// Whether npm or go is on the machine must not change what tests see.
+	if !o.InstallPrompt {
+		o.Config = "install_prompt = false\n" + o.Config
 	}
+	writeFile(t, cfgPath, o.Config)
 	w, h := o.W, o.H
 	if w == 0 {
 		w = termW
@@ -129,6 +139,7 @@ func Start(t *testing.T, o Options) *Session {
 	cmd.Env = append([]string{
 		"HOME=" + home,
 		"XDG_CONFIG_HOME=" + filepath.Join(home, ".config"),
+		"XDG_DATA_HOME=" + filepath.Join(home, ".data"),
 		"XDG_STATE_HOME=" + filepath.Join(home, ".state"),
 		"XDG_CACHE_HOME=" + filepath.Join(home, ".cache"),
 		"PATH=" + path,
@@ -136,6 +147,9 @@ func Start(t *testing.T, o Options) *Session {
 		"COLORTERM=truecolor",
 		"LANG=C.UTF-8",
 	}, o.Env...)
+	if coverDir != "" {
+		cmd.Env = append(cmd.Env, "GOCOVERDIR="+coverDir)
+	}
 	if o.LeavePATH {
 		if gp := os.Getenv("GOPATH"); gp != "" {
 			cmd.Env = append(cmd.Env, "GOPATH="+gp)
@@ -189,6 +203,13 @@ func Start(t *testing.T, o Options) *Session {
 	}()
 
 	t.Cleanup(func() {
+		if !s.Exited() && coverDir != "" { // counts are written on the way out
+			cmd.Process.Signal(syscall.SIGTERM)
+			select {
+			case <-s.done:
+			case <-time.After(5 * time.Second):
+			}
+		}
 		if !s.Exited() {
 			cmd.Process.Kill()
 			<-s.done
@@ -419,6 +440,16 @@ func (s *Session) Click(x, y int) {
 	time.Sleep(30 * time.Millisecond)
 }
 
+// Resize changes the size of the terminal window.
+func (s *Session) Resize(w, h int) {
+	s.t.Helper()
+	s.emu.Resize(w, h)
+	if err := pty.Setsize(s.pty, &pty.Winsize{Cols: uint16(w), Rows: uint16(h)}); err != nil {
+		s.t.Fatal(err)
+	}
+	time.Sleep(100 * time.Millisecond)
+}
+
 // Locate returns the screen cell where text first appears. Only rows
 // without wide characters before the match are reliable.
 func (s *Session) Locate(text string) (x, y int) {
@@ -460,8 +491,9 @@ func (s *Session) waitBackup() {
 	deadline := time.Now().Add(waitTimeout)
 	for time.Now().Before(deadline) {
 		found := false
-		filepath.WalkDir(filepath.Join(s.Home, ".state"), func(p string, d os.DirEntry, err error) error {
-			if err == nil && !d.IsDir() {
+		filepath.WalkDir(filepath.Join(s.Home, ".state", "ged", "backup"), func(p string, d os.DirEntry, err error) error {
+			// Not the temporary file, which is renamed once it is complete.
+			if err == nil && !d.IsDir() && filepath.Ext(p) == ".json" {
 				found = true
 			}
 			return nil
@@ -494,4 +526,20 @@ func (s *Session) WaitFirstResult(query, want string) {
 		}
 		return false
 	})
+}
+
+// tempHome is t.TempDir for a HOME: language servers may still write caches
+// there for a moment after ged has quit.
+func tempHome(t *testing.T) string {
+	t.Helper()
+	dir, err := os.MkdirTemp("", "ged-home")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		for i := 0; i < 20 && os.RemoveAll(dir) != nil; i++ {
+			time.Sleep(100 * time.Millisecond)
+		}
+	})
+	return dir
 }

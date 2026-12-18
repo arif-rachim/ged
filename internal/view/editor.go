@@ -1,6 +1,7 @@
 package view
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -11,7 +12,8 @@ import (
 // Mark is a background highlight on part of a line (search matches).
 type Mark struct {
 	Start, End int // rune columns
-	BG         int
+	BG         int // -1: as it is
+	Underline  bool
 }
 
 // GutterMark is a one-character marker in the gutter (diagnostics).
@@ -24,16 +26,33 @@ type GutterMark struct {
 type Frame struct {
 	Buf       *buffer.Buffer
 	Top, Left int
-	Width     int // total width including gutter
-	Height    int
-	TabWidth  int
-	Spans     [][]highlight.Span
-	Marks     map[int][]Mark
-	Gutter    map[int]GutterMark
+	// Rows are the lines to draw when they do not simply follow Top; the
+	// first Sticky of them stay there while scrolling.
+	Rows   []int
+	Sticky int
+	// Folded reports lines that stand for the hidden ones after them.
+	Folded func(line int) bool
+	// Notes are shown behind the text of lines.
+	Notes map[int]string
+	// Passive frames have no cursor and selection.
+	Passive  bool
+	Width    int // total width including gutter
+	Height   int
+	TabWidth int
+	Spans    [][]highlight.Span
+	Marks    map[int][]Mark
+	Gutter   map[int]GutterMark
+	Changes  map[int]GutterMark // between the line numbers and the text
+	// Side is a column of SideWidth cells left of everything else.
+	SideWidth int
+	Side      func(line int) string
 	// Block returns the characters of a line inside a column selection;
 	// start == end is a caret. nil when there is none.
 	Block func(line int) (start, end int, ok bool)
-	Theme *Theme
+	// Ranges are more selections and Carets more cursors, by line.
+	Ranges []buffer.Range
+	Carets map[int][]int
+	Theme  *Theme
 }
 
 // GutterWidth returns the gutter width for a buffer with n lines: one
@@ -87,17 +106,23 @@ func Render(f Frame) []string {
 		th = &DefaultTheme
 	}
 	gw := GutterWidth(f.Buf.LineCount())
-	tw := f.Width - gw
+	tw := f.Width - gw - f.SideWidth
 	if tw < 1 {
 		tw = 1
 	}
 	sel := f.Buf.Selection()
-	hasSel := f.Buf.HasSelection()
+	hasSel := f.Buf.HasSelection() && !f.Passive
 	out := make([]string, 0, f.Height)
 	var sb strings.Builder
 	for row := 0; row < f.Height; row++ {
 		sb.Reset()
 		ln := f.Top + row
+		if f.Rows != nil {
+			ln = f.Rows[row]
+		}
+		if f.SideWidth > 0 {
+			sb.WriteString(th.Gutter.SGR() + Fit(f.Side(ln), f.SideWidth) + Reset)
+		}
 		if ln >= f.Buf.LineCount() {
 			sb.WriteString(th.Gutter.SGR())
 			sb.WriteString(Fit("~", gw))
@@ -108,7 +133,7 @@ func Render(f Frame) []string {
 		}
 		// Gutter.
 		gs := th.Gutter
-		if ln == f.Buf.Cursor.Line {
+		if ln == f.Buf.Cursor.Line && !f.Passive {
 			gs = th.GutterCur
 		}
 		mark := " "
@@ -123,7 +148,11 @@ func Render(f Frame) []string {
 		num := strconv.Itoa(ln + 1)
 		sb.WriteString(strings.Repeat(" ", gw-2-len(num)))
 		sb.WriteString(num)
-		sb.WriteString(" ")
+		if c, ok := f.Changes[ln]; ok {
+			sb.WriteString(c.Style.SGR() + string(c.Char) + Reset)
+		} else {
+			sb.WriteString(" ")
+		}
 
 		var spans []highlight.Span
 		if ln < len(f.Spans) {
@@ -135,14 +164,65 @@ func Render(f Frame) []string {
 				bs, be = s, e
 			}
 		}
-		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, tw, f.TabWidth, spans, f.Marks[ln], hasSel, sel, bs, be, th)
+		bg := -1
+		if row < f.Sticky {
+			bg = th.Sticky
+		}
+		// Behind the text: dots for hidden lines, or a note.
+		lw, tail, ts := tw, "", Style{FG: 250, BG: 238}
+		if f.Folded != nil && f.Folded(ln) {
+			tail = "⋯ "
+		} else if n := f.Notes[ln]; n != "" {
+			tail, ts = " "+n+" ", th.Note
+		}
+		if tail != "" {
+			used := max(1, VisualCol(f.Buf.Line(ln), f.Buf.LineLen(ln), f.TabWidth)-f.Left+1)
+			if f.Notes[ln] != "" {
+				used++
+				// Never over the text; cut off when there is little room.
+				if room := tw - used; room < 12 {
+					tail = ""
+				} else if StringWidth(tail) > room {
+					tail = Fit(tail, room)
+				}
+			}
+			if w := StringWidth(tail); tail != "" && tw > 2*w || f.Notes[ln] != "" && tail != "" {
+				lw = max(1, min(used, tw-w))
+			} else {
+				tail = ""
+			}
+		}
+		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, lw, f.TabWidth, spans, f.lineMarks(ln, th), f.Carets[ln], hasSel, sel, bs, be, bg, th)
+		if tail != "" {
+			sb.WriteString(Reset + ts.SGR() + tail + Reset)
+			sb.WriteString(strings.Repeat(" ", max(0, tw-lw-StringWidth(tail))))
+		}
 		sb.WriteString(Reset)
 		out = append(out, sb.String())
 	}
 	return out
 }
 
-func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, hasSel bool, sel buffer.Range, bs, be int, th *Theme) {
+// lineMarks are the marks of a line with the extra selections on top.
+func (f *Frame) lineMarks(ln int, th *Theme) []Mark {
+	marks := f.Marks[ln]
+	for _, r := range f.Ranges {
+		if ln < r.Start.Line || ln > r.End.Line || r.Empty() {
+			continue
+		}
+		k := Mark{Start: 0, End: f.Buf.LineLen(ln), BG: th.Selection}
+		if ln == r.Start.Line {
+			k.Start = r.Start.Col
+		}
+		if ln == r.End.Line {
+			k.End = r.End.Col
+		}
+		marks = append(marks[:len(marks):len(marks)], k)
+	}
+	return marks
+}
+
+func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, carets []int, hasSel bool, sel buffer.Range, bs, be, bg int, th *Theme) {
 	vc := 0  // visual column within the line
 	out := 0 // cells written
 	si := 0
@@ -171,9 +251,15 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 				st = s
 			}
 		}
+		if st.BG < 0 {
+			st.BG = bg
+		}
 		for _, m := range marks {
 			if i >= m.Start && i < m.End {
-				st.BG = m.BG
+				if m.BG >= 0 {
+					st.BG = m.BG
+				}
+				st.Underline = st.Underline || m.Underline
 			}
 		}
 		if hasSel && inSel(sel, ln, i) {
@@ -182,6 +268,9 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		if i >= bs && i < be {
 			st.BG = th.Selection
 		} else if i == bs && bs == be {
+			st.Reverse = true
+		}
+		if slices.Contains(carets, i) {
 			st.Reverse = true
 		}
 		if vc+rw <= left {
@@ -208,7 +297,7 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		vc += RuneWidth(r, vc, tabW)
 		emit(st, glyph, rw)
 	}
-	if out < width && bs == len(line) && bs == be && vc >= left { // caret at the line end
+	if out < width && vc >= left && ((bs == len(line) && bs == be) || slices.Contains(carets, len(line))) { // caret at the line end
 		st := th.Text
 		st.Reverse = true
 		emit(st, " ", 1)
@@ -221,6 +310,9 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 	}
 	if out < width {
 		sb.WriteString(Reset)
+		if bg >= 0 {
+			sb.WriteString(Style{FG: -1, BG: bg}.SGR())
+		}
 		sb.WriteString(strings.Repeat(" ", width-out))
 	}
 }

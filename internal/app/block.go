@@ -249,6 +249,6 @@ func (m *Model) blockDrag(x, row int) {
 // blockCell converts a cell of the text area to a line and screen column.
 func (m *Model) blockCell(x, row int) (line, col int) {
 	d := m.doc()
-	line = max(0, min(d.View.Top+row, d.Buf.LineCount()-1))
-	return line, max(0, x-view.GutterWidth(d.Buf.LineCount())) + d.View.Left
+	line = max(0, min(m.lineAt(d, row), d.Buf.LineCount()-1))
+	return line, max(0, x-m.gutterWidth(d)) + d.View.Left
 }

@@ -6,13 +6,13 @@ simplest reasonable behaviour was picked and noted here.
 
 ## Go version
 
-Go 1.26 (latest stable at the time of writing). Bubble dog v2 needs it.
+Go 1.26 (latest stable at the time of writing). Bubble Tea v2 needs it.
 
-## TUI library: Bubble dog v2 (`charm.land/bubbledog/v2`)
+## TUI library: Bubble Tea v2 (`charm.land/bubbletea/v2`)
 
 Picked over `tcell/v2` because:
 
-- Bubble dog v2 speaks the kitty keyboard protocol (progressive keyboard
+- Bubble Tea v2 speaks the kitty keyboard protocol (progressive keyboard
   enhancement) out of the box. It asks for "disambiguate escape codes" by
   default, and a view can ask for more (`ReportEventTypes`,
   `ReportAllKeysAsEscapeCodes`, `ReportAssociatedText`). The terminal answers
@@ -20,7 +20,7 @@ Picked over `tcell/v2` because:
   can be told apart from Ctrl+letter. `tcell/v2` has no kitty support;
   `tcell/v3` added some, but it is newer and less documented.
 - It reports focus in/out (`FocusMsg`/`BlurMsg`, CSI ?1004h), bracketed paste,
-  OSC 52 clipboard (`dog.SetClipboard`) and mouse.
+  OSC 52 clipboard (`tea.SetClipboard`) and mouse.
 - Its renderer ("cursed renderer") diffs the screen cell by cell, so only
   changed cells are written to the terminal. The editor builds a full frame
   string each update, but that is cheap compared with terminal I/O, and only
@@ -31,7 +31,7 @@ sequences. That keeps the dependency list short.
 
 ## Key handling
 
-- Bubble dog decodes keys. `internal/keymap` turns a `dog.Key` into a
+- Bubble Tea decodes keys. `internal/keymap` turns a `tea.Key` into a
   canonical string such as `ctrl+shift+f` and looks it up in the binding
   table (`key string -> command name`). No logic lives in key handlers.
 - The view requests `ReportEventTypes` and `ReportAllKeysAsEscapeCodes` so a
@@ -51,7 +51,7 @@ sequences. That keeps the dependency list short.
   GNOME Terminal, Windows Terminal), Ctrl+Shift+T/N (new tab/window) and
   Ctrl+Shift+A. Use the Alt fallbacks (Alt+F, Alt+R, Alt+N, Alt+A) or unbind
   them in the terminal.
-- Ctrl+Q / Ctrl+S are XON/XOFF flow control on some terminals. Bubble dog puts
+- Ctrl+Q / Ctrl+S are XON/XOFF flow control on some terminals. Bubble Tea puts
   the tty in raw mode, which turns flow control off.
 - Ctrl+Alt+Left/Right switch workspaces on many Linux desktops, and Alt+[ is
   the start of an escape sequence in older terminals. So Alt+Left/Right go
@@ -125,7 +125,7 @@ All of these were run by the integration tests in this environment.
 
 ## Packages beyond the suggested layout
 
-- `internal/app`: the Bubble dog model that wires buffers, views, panels,
+- `internal/app`: the Bubble Tea model that wires buffers, views, panels,
   commands and services together.
 - `internal/lang`: language detection (extension, file name, shebang) and
   indent rules.
@@ -137,11 +137,123 @@ All of these were run by the integration tests in this environment.
 
 ## Autocomplete
 
-- Tab (not Enter) accepts a suggestion, as Arif asked; Enter keeps making a
-  new line so typing is never hijacked. Tab indents when no popup is open.
-- Only the primary server is asked (Tailwind is not merged in) and
-  `completionItem/resolve`, `additionalTextEdits` (auto-imports) and snippet
-  tab stops are not supported yet: snippets insert their default text.
+- Tab and Enter both accept, as in WebStorm (first only Tab did; Arif asked
+  for both). Enter stays a new line when the word is already complete, or when
+  the list was opened by a space, so typing is not hijacked.
+- Only the primary server is asked (Tailwind is not merged in). Tab
+  visits the places to fill in of a snippet.
+- Imports come from `additionalTextEdits`. tsgo only sends them on
+  `completionItem/resolve`, so the word goes in at once and the import follows
+  when the answer arrives, unless the text above changed. The import is its
+  own undo step.
+- An `isIncomplete` list is asked for again while typing; an entry chosen with
+  the arrows stays selected.
+- Without a server `words.go` suggests names from open files of the same
+  language, nearest first. In prose, strings and comments only on Ctrl+Space.
+
+## Actions, parameter info, formatting
+
+- Alt+Enter asks for actions at the cursor. When no problem is under it, the
+  first problem on the line is used, so the cursor need not be on the word.
+- tsgo only reports problems when asked (`textDocument/diagnostic`), so ged
+  asks for the active file after changes (`pulldiag.go`).
+- Edits from actions, renames and server commands share
+  `applyWorkspaceEdit`: all files are checked first, one undo step per buffer,
+  and Ctrl+Shift+U undoes everything. Actions that create, move or delete
+  files are refused.
+- A formatter in the project wins over the language server. `setText` only
+  touches lines that differ and keeps the cursor after the same characters.
+- format_on_save is off by default: it runs a program from the project. It
+  applies to Ctrl+S only, and a failing formatter never stops the save.
+
+## Several cursors, templates, selection
+
+- The buffer keeps one cursor; the others live in `carets.go` and count only
+  while text and cursor are unchanged, like a column selection. Commands that
+  work at every cursor are listed in `caretCommand`; any other ends them.
+  `Buffer.Grouped` makes it one undo step.
+- Alt+J adds a cursor as in WebStorm. Ctrl+W closes tabs here, so extend
+  selection is Alt+Up/Down (WebStorm's keys on macOS).
+- Extend selection works on brackets, strings, commas and indentation, not on
+  a syntax tree, so it is the same for every language and needs no server.
+- Live templates and completion snippets share `snippet.go`. Tab first
+  expands a template, then goes to the next place, then indents. A number
+  used twice is only visited once (no mirrored editing).
+
+## File operations, history, project lists
+
+- Renaming asks the language servers for import changes first
+  (`workspace/willRenameFiles`; tsgo and basedpyright answer, gopls does
+  not), applies them, then moves. Open tabs, bookmarks and recent files
+  follow.
+- Deleted files go to `trash` in the state folder for 30 days. Only the last
+  rename or delete can be undone from ged; import edits have their own undo.
+- Local history keeps up to 100 versions per file for 30 days, also in the
+  state folder. Saves less than a minute apart become one version. Files
+  over 2 MiB are skipped.
+- Project problems: servers that push diagnostics (gopls) already sent them;
+  servers that answer on request (tsgo) are asked for up to 2000 files.
+  basedpyright only reports opened files unless its own settings say more.
+
+## Git
+
+- `internal/git` runs the `git` program, so configuration, hooks and signing
+  work as in a terminal. Reading never takes locks.
+- Changed lines compare the text in the editor with the last commit (not the
+  staging area). Reverting one is an edit, so undo works.
+- The commit window ticks changed files; new ones start unticked. It commits
+  whole files as they are on disk (`git commit --only`), and other staged
+  files stay staged. The message is one line.
+- No push, pull, branches or merges: those belong in a terminal.
+- Status is read again after saves and file changes, and when `HEAD` or the
+  index change (checked every 3 seconds).
+
+## Split, folding, sticky lines
+
+- The focused pane is the ordinary editor. Of the other one ged keeps the
+  file, scroll position and cursor, and draws it without a cursor. Tabs are
+  shared; there are at most two panes, side by side.
+- Folds and sticky lines follow the indentation, not a syntax tree.
+  `folding.go` has every conversion between screen rows and lines.
+- A fold opens when the cursor gets into it or its hidden text is edited.
+  Folds are not kept after closing the file.
+- Sticky lines (at most three) are off for plain text and Markdown, in small
+  windows, and with `sticky_lines = false`.
+
+## Running scripts and tests
+
+- `runner.go` finds what can be run: package.json scripts (npm, pnpm, yarn or
+  bun, by lock file), Go tests and `main`, pytest, Vitest and Jest. Nothing
+  runs unless the user asks.
+- One program at a time, without input: it is not a terminal. Starting
+  another one stops the first, with everything it started. Closing ged does
+  too.
+- Enter on a line of output opens the file it names. The last 10,000 lines
+  are kept.
+
+## Suggested repairs
+
+- Servers report problems but often offer no repair (tsgo and basedpyright
+  almost none, JSON and YAML none at all), so `internal/fixes` makes them from
+  the message and the text: "did you mean", misspelt names, unused imports,
+  missing brackets and commas, `async`, `?.`, and so on. It is a pure package;
+  a rule that does not recognise a message does nothing. Messages are matched
+  in English, as the servers write them.
+- Misspelt names are compared with what the server completes at that place, so
+  only names that exist there are suggested. Missing imports use the same
+  suggestions as autocomplete.
+- A repair is never made for text that changed since the problem was found.
+- Order: imports, names, other repairs, creating something new, refactorings,
+  and last the ways to silence a problem.
+- The best repair is shown behind the line of the cursor after 350 ms, for one
+  line only: more would be noise. Wrong text is underlined.
+- `npm install x` is only run when it is chosen, and shown in the run panel.
+- XML, HTML (tags) and Makefile (spaces instead of a tab) are checked by ged
+  itself (`fixes/check.go`): there is no server, or it does not report these.
+  `.env`, Markdown and plain text have no repairs.
+- CSS and HTML servers come from the same npm package as JSON and share its
+  folder. ShellCheck is installed with the Bash server and started once then,
+  because it downloads its program on first use.
 
 ## Project tree
 
@@ -193,6 +305,11 @@ All of these were run by the integration tests in this environment.
 - Find usages is always offered on a symbol. Without a server it falls back to
   a whole-word search (`usages.go`), labelled "text match". Results are grouped
   by the enclosing function, guessed from indentation.
+- Language servers are installed on request, each in its own folder below
+  `~/.local/share/ged/servers` (`internal/lsp/install.go`), never globally and
+  never without a yes. npm runs with `--ignore-scripts` and outside the
+  project, so a project's `.npmrc` has no say. The question ignores keys for
+  its first half second, because it opens by itself while someone may type.
 - Uses of the symbol at the cursor are highlighted (`occurrences.go`). When the
   server supports `documentHighlight` only its answer is shown, so equal names
   in other scopes never flash up first; otherwise names are compared.

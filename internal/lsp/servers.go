@@ -23,9 +23,41 @@ type Spec struct {
 	FileDirFallback bool
 	Secondary       bool // never primary (Tailwind)
 	Install         string
+	Packages        Packages // what ged installs itself
+	Dir             string   // where ged installs it
 	Settings        map[string]any
 	InitOptions     any
 	VersionArgs     []string
+	// SharedDir is the server whose folder has the same npm package.
+	SharedDir string
+}
+
+// Installed is called when ged has installed or updated the server.
+func (s *Spec) Installed() {
+	if s.Name == "bash" {
+		s.useShellcheck()
+	}
+}
+
+// useShellcheck points the bash server to the ShellCheck that ged installed
+// with it, unless there is one on PATH.
+func (s *Spec) useShellcheck() {
+	if _, err := exec.LookPath("shellcheck"); err == nil {
+		return
+	}
+	if p := s.shellcheck(); p != "" {
+		s.Settings = map[string]any{"bashIde": map[string]any{"shellcheckPath": p}}
+	}
+}
+
+// shellcheck is the ShellCheck installed with the bash server, or "".
+func (s *Spec) shellcheck() string {
+	for _, dir := range s.installDirs() {
+		if p, err := exec.LookPath(filepath.Join(dir, "shellcheck")); err == nil {
+			return p
+		}
+	}
+	return ""
 }
 
 // DefaultSpecs are the built-in servers, keyed by the language's Server
@@ -40,6 +72,7 @@ var DefaultSpecs = map[string]*Spec{
 		},
 		RootMarkers: []string{"tsconfig.json", "jsconfig.json", "package.json"},
 		Install:     "npm i -g @typescript/native-preview  (or: npm i -g typescript typescript-language-server)",
+		Packages:    Packages{Npm: []string{"@typescript/native-preview"}},
 		VersionArgs: []string{"--version"},
 	},
 	"python": {
@@ -51,6 +84,7 @@ var DefaultSpecs = map[string]*Spec{
 		},
 		RootMarkers: []string{"pyproject.toml", "setup.py", "setup.cfg", ".git"},
 		Install:     "pip install basedpyright  (or: uv tool install ty, npm i -g pyright)",
+		Packages:    Packages{Npm: []string{"basedpyright"}, Uv: "basedpyright"},
 	},
 	"json": {
 		Name:            "json",
@@ -58,14 +92,40 @@ var DefaultSpecs = map[string]*Spec{
 		RootMarkers:     []string{".git"},
 		FileDirFallback: true,
 		Install:         "npm i -g vscode-langservers-extracted",
-		InitOptions:     map[string]any{"provideFormatter": false},
+		Packages:        Packages{Npm: []string{"vscode-langservers-extracted"}},
+		InitOptions:     map[string]any{"provideFormatter": true},
 		Settings:        map[string]any{"json": map[string]any{"validate": map[string]any{"enable": true}}},
+	},
+	"css": {
+		Name:            "css",
+		Commands:        [][]string{{"vscode-css-language-server", "--stdio"}},
+		RootMarkers:     []string{".git"},
+		FileDirFallback: true,
+		Install:         "npm i -g vscode-langservers-extracted",
+		Packages:        Packages{Npm: []string{"vscode-langservers-extracted"}},
+		SharedDir:       "json",
+		InitOptions:     map[string]any{"provideFormatter": true},
+		Settings: map[string]any{
+			"css":  map[string]any{"validate": true},
+			"scss": map[string]any{"validate": true},
+		},
+	},
+	"html": {
+		Name:            "html",
+		Commands:        [][]string{{"vscode-html-language-server", "--stdio"}},
+		RootMarkers:     []string{".git"},
+		FileDirFallback: true,
+		Install:         "npm i -g vscode-langservers-extracted",
+		Packages:        Packages{Npm: []string{"vscode-langservers-extracted"}},
+		SharedDir:       "json",
+		InitOptions:     map[string]any{"provideFormatter": true, "embeddedLanguages": map[string]any{"css": true, "javascript": true}},
 	},
 	"yaml": {
 		Name:        "yaml",
 		Commands:    [][]string{{"yaml-language-server", "--stdio"}},
 		RootMarkers: []string{".git"},
 		Install:     "npm i -g yaml-language-server",
+		Packages:    Packages{Npm: []string{"yaml-language-server"}},
 		Settings: map[string]any{"yaml": map[string]any{
 			"schemaStore": map[string]any{"enable": true, "url": "https://www.schemastore.org/api/json/catalog.json"},
 			"validate":    true, "hover": true, "completion": true,
@@ -76,13 +136,15 @@ var DefaultSpecs = map[string]*Spec{
 		Commands:    [][]string{{"gopls"}},
 		RootMarkers: []string{"go.work", "go.mod"},
 		Install:     "go install golang.org/x/tools/gopls@latest",
+		Packages:    Packages{Go: "golang.org/x/tools/gopls"},
 		VersionArgs: []string{"version"},
 	},
 	"bash": {
 		Name:        "bash",
 		Commands:    [][]string{{"bash-language-server", "start"}},
 		RootMarkers: []string{".git"},
-		Install:     "npm i -g bash-language-server  (diagnostics also need shellcheck)",
+		Install:     "npm i -g bash-language-server  (problems also need shellcheck)",
+		Packages:    Packages{Npm: []string{"bash-language-server", "shellcheck"}},
 	},
 	"markdown": {
 		Name:        "markdown",
@@ -96,6 +158,7 @@ var DefaultSpecs = map[string]*Spec{
 		Commands:  [][]string{{"tailwindcss-language-server", "--stdio"}},
 		Secondary: true,
 		Install:   "npm i -g @tailwindcss/language-server",
+		Packages:  Packages{Npm: []string{"@tailwindcss/language-server"}},
 		Settings: map[string]any{"tailwindCSS": map[string]any{
 			"validate": true, "hovers": true, "suggestions": true, "codeActions": true,
 			"emmetCompletions": false, "classAttributes": []string{"class", "className", "ngClass", "class:list"},
@@ -116,6 +179,12 @@ func Specs(cfg *config.Config) map[string]*Spec {
 	out := map[string]*Spec{}
 	for k, s := range DefaultSpecs {
 		cp := *s
+		dir := k
+		if s.SharedDir != "" {
+			dir = s.SharedDir
+		}
+		cp.Dir = filepath.Join(config.DataDir(), "servers", dir)
+		cp.Installed()
 		out[k] = &cp
 	}
 	if cfg == nil {
@@ -144,7 +213,8 @@ func Specs(cfg *config.Config) map[string]*Spec {
 	return out
 }
 
-// Resolve returns the first command whose binary exists.
+// Resolve returns the first command whose binary exists, on PATH or else
+// among the servers ged installed.
 func (s *Spec) Resolve() ([]string, bool) {
 	for _, c := range s.Commands {
 		if len(c) == 0 {
@@ -155,7 +225,7 @@ func (s *Spec) Resolve() ([]string, bool) {
 			return out, true
 		}
 	}
-	return nil, false
+	return s.resolveInstalled()
 }
 
 // FindRoot looks for the spec's markers from the file's folder upwards. Each
