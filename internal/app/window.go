@@ -88,7 +88,7 @@ func (w *Window) next() tea.Cmd {
 	old := w.m
 	n := New(Options{Root: old.nextRoot, Config: old.cfg, NoServices: !old.services, Now: old.now})
 	n.syncCmds = old.syncCmds
-	n.width, n.height = old.width, old.height
+	n.width, n.height, n.sized = old.width, old.height, old.sized
 	n.kitty, n.kittyKnown = old.kitty, old.kittyKnown
 	n.clipboard, n.blockClip, n.clips = old.clipboard, old.blockClip, old.clips
 	w.gen++

@@ -37,6 +37,7 @@ type Client struct {
 
 	ServerName    string
 	ServerVersion string
+	Ready         time.Time // when it was initialized
 
 	mu   sync.Mutex
 	open map[string]int // uri -> version
@@ -126,6 +127,7 @@ func (c *Client) initialize(ctx context.Context, initOpts any) error {
 	if len(c.settings) > 0 {
 		_ = c.conn.Notify("workspace/didChangeConfiguration", map[string]any{"settings": c.settings})
 	}
+	c.Ready = time.Now()
 	return nil
 }
 
@@ -173,7 +175,7 @@ func clientCapabilities() map[string]any {
 			},
 			"references":        map[string]any{},
 			"documentHighlight": map[string]any{},
-			"hover":             map[string]any{"contentFormat": []string{"plaintext", "markdown"}},
+			"hover":             map[string]any{"contentFormat": []string{"markdown", "plaintext"}},
 			"completion": map[string]any{
 				"completionItem": map[string]any{
 					"snippetSupport": true, "insertReplaceSupport": false, "labelDetailsSupport": true,

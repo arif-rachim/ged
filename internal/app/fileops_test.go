@@ -210,6 +210,26 @@ var tsProject = map[string]string{
 	"other.ts":      "import { a } from './util'\nexport default a\n",
 }
 
+// Counting usages must not keep the server from finding the imports.
+func TestUsageCountsThenRenamePython(t *testing.T) {
+	m, _, drain := serverModel(t, "python", "util.py", map[string]string{
+		"util.py": "def f():\n    return 1\n", "main.py": "from util import f\nprint(f())\n"})
+	d := m.doc()
+	retry(t, "usage counts", func() bool {
+		m.Update(nil)
+		drain()
+		return strings.HasSuffix(d.useText(0), "usages")
+	})
+	if got := d.useText(0); got != "2 usages" {
+		t.Fatalf("counted %q", got)
+	}
+	m.renameFile(filepath.Join(m.root, "util.py"), filepath.Join(m.root, "helper.py"))
+	drain()
+	if !strings.Contains(m.status, "updated") {
+		t.Fatalf("imports not updated: %q", m.status)
+	}
+}
+
 func TestRenameUpdatesImports(t *testing.T) {
 	for _, c := range []struct {
 		srv, open, from, to string

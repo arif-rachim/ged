@@ -164,7 +164,7 @@ func TestContextMenuPanel(t *testing.T) {
 func TestContextMenuStaysOnScreen(t *testing.T) {
 	h := newHarness(t, map[string]string{"a.go": strings.Repeat("word word word\n", 60)}, "a.go")
 	h.cfg.MenuBar = false
-	for _, p := range [][2]int{{99, 28}, {50, 15}, {6, 1}} {
+	for _, p := range [][2]int{{99, 27}, {50, 15}, {6, 1}} {
 		h.rightClick(p[0], p[1])
 		s := h.m.menu
 		if !s.open || s.x < 0 || s.x+s.w > 100 || s.y < 0 || s.y+s.h > 29 {

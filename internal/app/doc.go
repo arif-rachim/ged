@@ -60,8 +60,12 @@ type Document struct {
 	spanVersion int
 	hlRunning   bool
 
-	insight  insight
-	renaming *inplaceRename // while a symbol is renamed in the text
+	insight    insight
+	uses       useCounts
+	rainbow    rainbow
+	colors     bool // show samples of colours
+	colorCache colorCache
+	renaming   *inplaceRename // while a symbol is renamed in the text
 
 	// lspVersion is the version last sent to language servers.
 	lspVersion int

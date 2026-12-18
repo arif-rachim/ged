@@ -221,7 +221,12 @@ func (m *Model) mouseRest(mo tea.Mouse) {
 			m.pop = nil
 		}
 	}
-	if m.pop != nil || !m.cfg.Mouse {
+	if p := m.lsp.hover; p != nil && p.mouse && !p.box.has(mo) {
+		if _, word, ok := m.nameUnder(mo); !ok || word != p.word {
+			m.lsp.hover = nil
+		}
+	}
+	if m.pop != nil || m.lsp.hover != nil || !m.cfg.Mouse {
 		return
 	}
 	seq := ms.restSeq
@@ -230,13 +235,15 @@ func (m *Model) mouseRest(mo tea.Mouse) {
 
 func (m *Model) onHoverRest(msg hoverRestMsg) {
 	ms := &m.mouse
-	if msg.seq != ms.restSeq || m.pop != nil || ms.dragging || m.menu.open || m.picker != nil || m.prompt != nil || m.lsp.comp != nil || len(m.lsp.hover) > 0 {
+	if msg.seq != ms.restSeq || m.popupOpen() {
 		return
 	}
 	mo := tea.Mouse{X: ms.restX, Y: ms.restY}
 	if ds := m.problemsUnder(mo); len(ds) > 0 {
 		m.pop = &problemPop{diags: ds, mouse: true, x: mo.X, y: mo.Y}
+		return
 	}
+	m.hoverDocs(mo)
 }
 
 // problemsUnder returns the problems under a cell of the focused editor:
@@ -254,7 +261,7 @@ func (m *Model) problemsUnder(mo tea.Mouse) []diagLine {
 	if sw := m.stripeWidth(d); sw > 0 && x >= m.paneWidth()-sw {
 		return m.stripeProblems(d, row)
 	}
-	if row < len(m.sticky(d, d.View.Top, m.editorHeight())) {
+	if row < len(m.sticky(d, d.View, m.editorHeight())) {
 		return nil
 	}
 	pos, gutter := m.posAt(x, row)
@@ -385,7 +392,7 @@ func (m *Model) stripeClick(r int) {
 	if len(ds) == 0 {
 		// Elsewhere on the stripe: scroll there, as a scroll bar does.
 		h := m.editorHeight()
-		d.View.Top = max(0, min(d.Buf.LineCount()-1, r*d.Buf.LineCount()/max(1, h)-h/2))
+		d.setTop(place{line: max(0, min(d.Buf.LineCount()-1, r*d.Buf.LineCount()/max(1, h)-h/2))})
 		return
 	}
 	dg := ds[0]

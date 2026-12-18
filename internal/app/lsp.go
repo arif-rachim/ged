@@ -50,7 +50,7 @@ type lspState struct {
 	progress string
 	hinted   map[string]bool
 	twRoots  map[string]string // dir -> tailwind root ("" = none)
-	hover    []string
+	hover    *docPop           // the documentation popup
 	comp     *completion
 	compSeq  int
 	twMu     sync.Mutex
@@ -585,11 +585,6 @@ type lspLocationsMsg struct {
 	word string
 }
 
-type lspHoverMsg struct {
-	parts []string
-	err   error
-}
-
 func (m *Model) requestCtx() (context.Context, context.CancelFunc) {
 	return context.WithTimeout(context.Background(), lspTimeout)
 }
@@ -744,92 +739,6 @@ func (m *Model) pickTargets(title string, targets []resultTarget, cache map[stri
 		}
 	}
 	m.openPicker(p)
-}
-
-func (m *Model) hover() {
-	d := m.doc()
-	cs := m.clients(d)
-	if len(cs) == 0 {
-		m.needPrimary(d, "hover")
-		return
-	}
-	m.flushDoc(d)
-	type req struct {
-		c   *lsp.Client
-		pos lsp.Position
-	}
-	var reqs []req
-	for _, c := range cs {
-		if c.Has("hoverProvider") {
-			reqs = append(reqs, req{c, m.cursorPosition(d, c)})
-		}
-	}
-	u := uri(d)
-	m.cmd(func() tea.Msg {
-		ctx, cancel := m.requestCtx()
-		defer cancel()
-		var parts []string
-		var firstErr error
-		for _, r := range reqs {
-			t, err := r.c.Hover(ctx, u, r.pos)
-			if err != nil {
-				if firstErr == nil {
-					firstErr = err
-				}
-				continue
-			}
-			if t = strings.TrimSpace(t); t != "" {
-				if len(reqs) > 1 {
-					t = "── " + r.c.Name + " ──\n" + t
-				}
-				parts = append(parts, t)
-			}
-		}
-		return lspHoverMsg{parts: parts, err: firstErr}
-	})
-}
-
-func (m *Model) onHover(msg lspHoverMsg) {
-	if len(msg.parts) == 0 {
-		if msg.err != nil {
-			m.setError("hover: " + msg.err.Error())
-		} else {
-			m.setStatus("No hover information")
-		}
-		return
-	}
-	text := strings.Join(msg.parts, "\n\n")
-	var lines []string
-	for _, l := range strings.Split(text, "\n") {
-		if strings.HasPrefix(strings.TrimSpace(l), "```") {
-			continue
-		}
-		lines = append(lines, l)
-	}
-	m.lsp.hover = lines
-}
-
-// renderHover draws the hover popup under (or above) the cursor.
-func (m *Model) renderHover(lines []string, cx, cy int) {
-	h := m.lsp.hover
-	if len(h) == 0 || cx < 0 {
-		return
-	}
-	w := 0
-	for _, l := range h {
-		w = max(w, view.StringWidth(l))
-	}
-	w = min(w+2, m.width-2, 100)
-	rows := min(len(h), 15)
-	x := min(max(0, cx-2), m.width-w)
-	y := cy + 1
-	if y+rows >= len(lines)-1 {
-		y = max(1, cy-rows)
-	}
-	st := m.theme.Panel
-	for i := 0; i < rows && y+i < len(lines); i++ {
-		lines[y+i] = overlayLine(lines[y+i], st.SGR()+view.Fit(" "+h[i], w)+view.Reset, x, w, m.width)
-	}
 }
 
 // ---- call hierarchy -------------------------------------------
