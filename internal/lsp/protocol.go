@@ -72,6 +72,7 @@ type Diagnostic struct {
 	Source   string          `json:"source"`
 	Message  string          `json:"message"`
 	Code     json.RawMessage `json:"code,omitempty"`
+	Tags     []int           `json:"tags,omitempty"` // TagUnnecessary, TagDeprecated
 	// Raw is the diagnostic as sent; code actions need all of it.
 	Raw json.RawMessage `json:"-"`
 }
@@ -93,6 +94,9 @@ func (p Position) Before(q Position) bool {
 
 // Severity levels.
 const (
+	TagUnnecessary = 1
+	TagDeprecated  = 2
+
 	SevError   = 1
 	SevWarning = 2
 	SevInfo    = 3

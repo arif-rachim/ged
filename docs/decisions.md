@@ -212,6 +212,23 @@ All of these were run by the integration tests in this environment.
   screen is shaded like a scroll bar thumb. A click on a mark goes to the
   problem, elsewhere it scrolls there.
 
+## Texts inside lines
+
+- Inlay hints are drawn by the view as `Inlay`s: text at a column that is
+  not in the buffer. `Document.visualCol` / `colAt` are the only
+  conversions between columns and cells, so the cursor, the mouse and
+  scrolling agree with what is drawn. The cursor stands before a hint.
+- Hints and semantic tokens are asked for 200 ms after the last change and
+  shifted along with edits until the answer comes, so nothing flickers.
+- Parameter names only show before literals, WebStorm's default; servers
+  differ, so ged filters them itself.
+- Semantic colours win over the highlighter's, except for library names,
+  which servers mark inconsistently.
+- Rename (Shift+F6) draws the new name over every use in the file while it
+  is typed (an `Inlay` that replaces characters). The buffer does not
+  change until the server has answered, so there is nothing to undo on
+  Esc. The name starts out selected, as in WebStorm.
+
 ## Opening another project
 
 - One window holds one project, as when WebStorm opens a project in the

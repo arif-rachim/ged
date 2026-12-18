@@ -21,6 +21,7 @@ type Style struct {
 	Curly     bool // a wavy underline, as under problems
 	UL        int  // underline colour; 0 means the text colour
 	Reverse   bool
+	Strike    bool
 }
 
 // Plain is the default style.
@@ -87,6 +88,9 @@ func (s Style) SGR() string {
 	if s.Reverse {
 		parts = append(parts, "7")
 	}
+	if s.Strike {
+		parts = append(parts, "9")
+	}
 	fg, bg := s.FG, s.BG
 	if fg < 0 {
 		fg = base.FG
@@ -118,6 +122,10 @@ type Theme struct {
 
 	// Git: changed lines, and files in the tree.
 	GitAdded, GitModified, GitDeleted, GitNew Style
+
+	Hint   Style // names and types shown inside a line
+	Unused int   // colour of code that is never used
+	Guide  int   // colour of the indent guides
 
 	Note     Style // behind a line: how to repair it
 	FoldTail Style // the dots behind a folded line
@@ -200,6 +208,10 @@ var DefaultTheme = Theme{
 		highlight.Heading:   {FG: RGB(0xCF8E6D), BG: -1, Bold: true},
 		highlight.Emphasis:  {FG: -1, BG: -1, Italic: true},
 		highlight.Error:     {FG: wsRed, BG: -1},
+		highlight.Parameter: {FG: RGB(0xB5B6E3), BG: -1},
+		highlight.Property:  {FG: RGB(0xC77DBB), BG: -1},
+		highlight.TypeParam: {FG: RGB(0x16BAAC), BG: -1},
+		highlight.Namespace: {FG: RGB(0xAFBF7E), BG: -1},
 	},
 	Gutter:    Style{FG: RGB(0x4B5059), BG: -1},
 	GutterCur: Style{FG: RGB(0xA1A3AB), BG: -1},
@@ -228,6 +240,9 @@ var DefaultTheme = Theme{
 	Warning:   Style{FG: wsYellow, BG: -1},
 	Info:      Style{FG: wsBlue, BG: -1},
 
+	Hint:        Style{FG: wsGray, BG: wsPanel},
+	Unused:      RGB(0x6F737A),
+	Guide:       RGB(0x313438),
 	TreeSelIdle: wsBorder,
 	Sticky:      wsCaretRow,
 	Note:        Style{FG: wsGray, BG: wsPanel},
@@ -265,6 +280,10 @@ var ClassicTheme = Theme{
 		highlight.Heading:   {FG: 75, BG: -1, Bold: true},
 		highlight.Emphasis:  {FG: -1, BG: -1, Italic: true},
 		highlight.Error:     {FG: 196, BG: -1},
+		highlight.Parameter: {FG: 146, BG: -1},
+		highlight.Property:  {FG: 182, BG: -1},
+		highlight.TypeParam: {FG: 43, BG: -1},
+		highlight.Namespace: {FG: 144, BG: -1},
 	},
 	Gutter:    Style{FG: 240, BG: -1},
 	GutterCur: Style{FG: 250, BG: -1},
@@ -285,6 +304,9 @@ var ClassicTheme = Theme{
 	Warning:   Style{FG: 214, BG: -1},
 	Info:      Style{FG: 75, BG: -1},
 
+	Hint:        Style{FG: 244, BG: 236},
+	Unused:      242,
+	Guide:       237,
 	Sticky:      236,
 	Note:        Style{FG: 222, BG: 236, Italic: true},
 	GitAdded:    Style{FG: 71, BG: -1},

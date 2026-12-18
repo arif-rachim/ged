@@ -62,6 +62,12 @@ type Config struct {
 	// StickyLines keeps the starts of the blocks around the first visible
 	// line at the top of the editor.
 	StickyLines bool `toml:"sticky_lines"`
+	// InlayHints shows names of parameters and inferred types in the text,
+	// SemanticColors colours names by what they stand for.
+	InlayHints     bool `toml:"inlay_hints"`
+	SemanticColors bool `toml:"semantic_colors"`
+	// IndentGuides draws a thin line for every level of indentation.
+	IndentGuides bool `toml:"indent_guides"`
 	// Theme is "webstorm-dark" (the default) or "classic".
 	Theme string `toml:"theme"`
 	// InstallPrompt offers to install a missing language server.
@@ -74,16 +80,19 @@ var DefaultIgnoreDirs = []string{"node_modules", ".git", "dist", "build", "__pyc
 // Default returns the built-in configuration.
 func Default() *Config {
 	return &Config{
-		Autosave:      Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
-		Mouse:         true,
-		MenuBar:       true,
-		ProjectTree:   true,
-		InstallPrompt: true,
-		StickyLines:   true,
-		FixHints:      true,
-		IgnoreDirs:    append([]string(nil), DefaultIgnoreDirs...),
-		Keys:          map[string]string{},
-		Servers:       map[string]Server{},
+		Autosave:       Autosave{OnFocusLost: true, OnSwitch: true, DelayMS: 1000},
+		Mouse:          true,
+		MenuBar:        true,
+		ProjectTree:    true,
+		InstallPrompt:  true,
+		StickyLines:    true,
+		FixHints:       true,
+		InlayHints:     true,
+		SemanticColors: true,
+		IndentGuides:   true,
+		IgnoreDirs:     append([]string(nil), DefaultIgnoreDirs...),
+		Keys:           map[string]string{},
+		Servers:        map[string]Server{},
 	}
 }
 

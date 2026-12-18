@@ -25,6 +25,8 @@ type prompt struct {
 	info func() string
 	// keepCursor moves the popup away from the cursor line (find in file).
 	keepCursor bool
+	// inplace is the document whose text shows the input (rename).
+	inplace *Document
 	// box and answers are from the last render (mouse hit testing).
 	box     pickerBox
 	answers string
@@ -83,10 +85,16 @@ func (m *Model) openPrompt(p *prompt) {
 	if m.statusErr {
 		m.setStatus("") // an old error is not about this prompt
 	}
+	m.closePrompt()
 	m.prompt = p
 }
 
-func (m *Model) closePrompt() { m.prompt = nil }
+func (m *Model) closePrompt() {
+	if m.prompt != nil && m.prompt.inplace != nil {
+		m.prompt.inplace.renaming = nil
+	}
+	m.prompt = nil
+}
 
 // ask shows a one-key question. Keys are lower-case letters; Esc cancels.
 func (m *Model) ask(question string, answers map[string]func()) {

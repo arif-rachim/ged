@@ -119,6 +119,8 @@ type Model struct {
 	nextRoot string
 	// pop describes the problems under the mouse or at the cursor.
 	pop *problemPop
+	// peek is the quick definition popup.
+	peek *peekState
 }
 
 // New creates the model and opens the requested files.
@@ -318,6 +320,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 		m.menuKey(k)
 		return
 	}
+	if m.peek != nil && m.peekKey(keymap.FromTea(k)) {
+		return
+	}
 	if len(m.lsp.hover) > 0 || m.pop != nil {
 		m.lsp.hover = nil
 		m.pop = nil
@@ -406,6 +411,9 @@ func (m *Model) handlePaste(s string) {
 		m.picker.input.Insert(s)
 		m.picker.query(m.picker.input.String(), m.picker.tab)
 	case m.prompt != nil && !m.prompt.noInput:
+		if d := m.prompt.inplace; d != nil && d.renaming.selected {
+			m.prompt.onKey("backspace")
+		}
 		m.prompt.input.Insert(s)
 		if m.prompt.onChange != nil {
 			m.prompt.onChange(m.prompt.input.String())
@@ -446,6 +454,7 @@ func (m *Model) afterUpdate() {
 		m.scheduleHighlight(o)
 	}
 	m.scheduleHighlight(d)
+	m.updateInsight(d)
 	m.updateOccurrences()
 	m.updatePull()
 	m.updateGit()
@@ -548,8 +557,7 @@ func (m *Model) render() ([]string, int, int) {
 	lines = append(lines, m.renderEditor(eh)...)
 	cx, cy := -1, -1
 	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {
-		line := d.Buf.Line(d.Buf.Cursor.Line)
-		vc := view.VisualCol(line, d.Buf.Cursor.Col, d.Indent.TabWidth)
+		vc := d.visualCol(d.Buf.Cursor.Line, d.Buf.Cursor.Col)
 		cx = m.editorX() - m.treeWidth() + m.gutterWidth(d) + vc - d.View.Left
 		cy = edTop + d.folds.row(d.Buf.Cursor.Line) - d.folds.row(d.View.Top)
 		if cy < edTop+len(m.sticky(d, d.View.Top, eh)) || cy >= edTop+eh {
@@ -588,9 +596,14 @@ func (m *Model) render() ([]string, int, int) {
 		m.renderSignature(lines, cx, cy)
 		m.renderHover(lines, cx, cy)
 		m.renderProblemPop(lines, cx, cy)
+		m.renderPeek(lines, cx, cy)
 		m.renderCompletion(lines, cx, cy)
 	}
-	if m.prompt != nil {
+	if p := m.prompt; p != nil && p.inplace != nil && p.inplace == d && d.renaming != nil {
+		if cx >= 0 {
+			cx += d.renaming.cursorCol(d) - d.visualCol(d.Buf.Cursor.Line, d.Buf.Cursor.Col)
+		}
+	} else if p != nil {
 		cx, cy = m.renderPrompt(lines, edTop, cy)
 	}
 	if m.picker != nil {
@@ -650,6 +663,9 @@ func (m *Model) renderStatus() string {
 	msg := m.status
 	if msg == "" {
 		msg = m.diagnosticAtCursor()
+	}
+	if p := m.prompt; p != nil && p.inplace != nil {
+		msg = p.input.Prompt + p.input.String() + "   " + p.info()
 	}
 	lw := view.StringWidth(left)
 	rw := view.StringWidth(right)

@@ -362,7 +362,7 @@ func (m *Model) follow(d *Document, h, w int) {
 		d.folds.reveal(p.cursor.Line)
 	}
 	v := view.Viewport{Top: d.folds.row(d.View.Top), Left: d.View.Left}
-	v.Follow(d.folds.row(cur.Line), view.VisualCol(d.Buf.Line(cur.Line), cur.Col, d.Indent.TabWidth), h, w)
+	v.Follow(d.folds.row(cur.Line), d.visualCol(cur.Line, cur.Col), h, w)
 	for v.Top > 0 && d.folds.row(cur.Line)-v.Top < len(m.sticky(d, d.folds.line(v.Top), h)) {
 		v.Top--
 	}
