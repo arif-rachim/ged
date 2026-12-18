@@ -51,7 +51,8 @@ Go 1.26+ is needed only when installing with `go install`.
 ## Quick start
 
 ```sh
-ged                        # empty buffer in the current folder
+ged                        # the current folder is the project
+ged ~/code/app             # open a folder as the project
 ged src/app.tsx:42:7       # open at line 42, column 7
 ged a.go b.go README.md    # several files, one tab each
 ged --check-servers        # list language servers and versions
@@ -82,6 +83,8 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Action | Key | Fallback |
 | --- | --- | --- |
 | New file (choose a type, then type a name; `folder/name` works too) | `Alt+Insert`, or click `+` in the project tree's title | `Ctrl+Alt+N` |
+| Open Folder (type a path; `Tab` goes into a folder, `Backspace` after `/` goes up) | `Ctrl+Shift+O` | File menu |
+| Recent Projects | File menu | |
 | Save | `Ctrl+S` | |
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Shift+Z` | `Ctrl+Y` |
 | Find / Replace in file | `Ctrl+F` / `Ctrl+R` | |

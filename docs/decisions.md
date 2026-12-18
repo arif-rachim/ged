@@ -195,6 +195,24 @@ All of these were run by the integration tests in this environment.
   servers that answer on request (tsgo) are asked for up to 2000 files.
   basedpyright only reports opened files unless its own settings say more.
 
+## Opening another project
+
+- One window holds one project, as when WebStorm opens a project in the
+  same window. A terminal tab is the "new window".
+- `Window` wraps the `Model`. Opening a folder shuts the model's services
+  down and builds a fresh `Model` for the new root, so no state can leak
+  from one project to the next. Every message a model produces is stamped
+  with its generation; whatever the old project still had in flight is
+  dropped. Bubble Tea's own messages (quit, batches) pass through.
+- Unsaved files are asked about like on quit. With `hot_exit` they are
+  backed up instead and come back when the project is opened again; on
+  start, hot-exit backups of other projects are left for their project.
+- Each project remembers its open tabs and cursors (with bookmarks and
+  recent files) and reopens them when started without files to open.
+  `recent-projects.json` in the state folder keeps the last 20 projects.
+- `Ctrl+Shift+O` is free in WebStorm's keymap (it has no default for
+  Open); terminals without the kitty protocol use the File menu.
+
 ## Git
 
 - `internal/git` runs the `git` program, so configuration, hooks and signing

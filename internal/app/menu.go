@@ -17,7 +17,7 @@ type menuDef struct {
 }
 
 var menus = []menuDef{
-	{"File", []string{"new-file", "goto-file", "", "save", "save-all", "reload-from-disk", "local-history", "", "rename-file", "delete-file", "undo-file-operation", "", "close-tab", "close-other-tabs", "", "quit"}},
+	{"File", []string{"new-file", "open-folder", "recent-projects", "", "goto-file", "", "save", "save-all", "reload-from-disk", "local-history", "", "rename-file", "delete-file", "undo-file-operation", "", "close-tab", "close-other-tabs", "", "quit"}},
 	{"Edit", []string{"undo", "redo", "", "cut", "copy", "paste", "select-all", "extend-selection", "", "select-next-occurrence", "select-all-occurrences", "", "duplicate-line", "move-lines-up", "move-lines-down", "toggle-comment", "indent", "unindent"}},
 	{"View", []string{"toggle-project-tree", "reveal-in-project-tree", "", "split-right", "switch-pane", "unsplit", "", "fold", "unfold", "fold-all", "unfold-all", "", "switch-tab", "toggle-bookmark", "show-bookmarks", "", "next-tab", "prev-tab", "move-tab-left", "move-tab-right"}},
 	{"Search", []string{"find", "replace", "next-result", "prev-result", "", "find-in-files", "replace-in-files", "undo-replace-in-files"}},
