@@ -27,6 +27,7 @@ ged is for that moment. It is one binary that behaves like the IDE you already k
 
 - **The shortcuts you already know.** `Shift` `Shift`, `Ctrl+B`, `Alt+F7`, `Shift+F6`, `Ctrl+Shift+F`: the WebStorm keymap, with an `Alt` fallback for every key a terminal cannot send.
 - **Real code intelligence.** Go to definition, find usages, call hierarchy, hover, diagnostics, rename and autocomplete come from language servers; ged offers to install a missing one.
+- **Problems where you look.** Rest the mouse on a wavy underline, or press `Ctrl+F1`, for the full message. The editor's top right corner counts errors and warnings (click it for the list), and marks on its right edge show where they are in the file.
 - **Suggested fixes.** The best repair for a problem shows behind its line; `Alt+Enter` applies it or lists the others.
 - **Git, tests and scripts built in.** Commit, blame and file history, and run a test or a `package.json` script without leaving the editor.
 - **Useful with zero servers.** Highlighting, find in files and Search Everywhere work out of the box through a built-in symbol index. Every language server is optional.
@@ -72,7 +73,7 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Go to definition | `Ctrl+B`, `F12` | |
 | Find usages | `Alt+F7` | `Ctrl+Alt+U` |
 | Call hierarchy | `Ctrl+Alt+H` | `Alt+H` |
-| Rename symbol | `Shift+F6` | `F2` |
+| Rename symbol | `Shift+F6` | |
 | Find action (command palette) | `Ctrl+Shift+A` | `Alt+A` |
 | Project tree | `Alt+1` | |
 | Back / Forward | `Alt+Left` / `Alt+Right` | `Alt+[` / `Alt+]` |
@@ -120,11 +121,12 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Go to matching bracket | `Ctrl+Shift+M` | `Alt+B` |
 | Expand a live template (`log`, `fori`, `rfc`, `def`...), next place in it | `Tab` | |
 | Fix or refactor: quick fixes, add import, extract, inline... | `Alt+Enter` | click the suggestion behind the line |
-| Next / previous problem | `Alt+.` / `Alt+,` | |
+| Next / previous problem, with its description | `F2` / `Shift+F2` | `Alt+.` / `Alt+,` |
+| Describe the problem at the cursor (or rest the mouse on it) | `Ctrl+F1` | |
 | Parameter info (opens by itself after `(`) | `Alt+P` | |
 | Go to implementation / type definition | `Ctrl+Alt+B` / `Ctrl+Shift+B` | `Alt+I` / `Alt+T` |
 | Reformat file or selection | `Ctrl+Alt+L` | `Alt+L` |
-| Rename symbol (whole project, via the language server) | `Shift+F6` | `F2` |
+| Rename symbol (whole project, via the language server) | `Shift+F6` | |
 | Hover | `Ctrl+K` | |
 | Autocomplete (opens by itself while typing; `Tab` or `Enter` accepts, `↑`/`↓` choose, `Esc` closes) | `Ctrl+Space` | |
 | Problems in file | `Alt+E` | |

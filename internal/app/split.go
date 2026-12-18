@@ -180,7 +180,7 @@ func (m *Model) editorFrame(d *Document, v view.Viewport, w, h int, focused bool
 // renderEditor draws one or both panes.
 func (m *Model) renderEditor(h int) []string {
 	d := m.doc()
-	here := view.Render(m.editorFrame(d, d.View, m.paneWidth(), h, true))
+	here := m.decorate(d, view.Render(m.editorFrame(d, d.View, m.paneWidth()-m.stripeWidth(d), h, true)))
 	if !m.splitShown() {
 		return here
 	}

@@ -48,6 +48,12 @@ type mouseState struct {
 	lastX      int
 	lastY      int
 	clickCount int
+
+	// restSeq counts moves without a button; restX and restY are the last.
+	restSeq      int
+	restX, restY int
+	// counter is where the count of problems was drawn (first editor row).
+	counter tabHit
 }
 
 // tabHit is where a tab is in the tab bar; cells from close on close it.
@@ -119,6 +125,8 @@ func (m *Model) handleMouse(msg tea.MouseMsg) {
 	case tea.MouseMotionMsg:
 		if m.mouse.dragging && mo.Button == tea.MouseLeft {
 			m.mouseDrag(mo)
+		} else if mo.Button == tea.MouseNone {
+			m.mouseRest(mo)
 		}
 	case tea.MouseReleaseMsg:
 		if m.mouse.dragging {
@@ -149,6 +157,7 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 	if mo.Mod&tea.ModShift != 0 {
 		dx, dy = dy, 0
 	}
+	m.pop = nil
 	if m.menu.open {
 		return
 	}
@@ -205,6 +214,7 @@ func (m *Model) countClick(mo tea.Mouse) int {
 
 func (m *Model) mouseClick(mo tea.Mouse) {
 	n := m.countClick(mo)
+	m.pop = nil
 	if p := m.picker; p != nil {
 		m.pickerClick(p, mo)
 		return
@@ -276,6 +286,16 @@ func (m *Model) mouseClick(mo tea.Mouse) {
 			p.accept(&p.list.Items[i])
 		}
 	case regEditor:
+		if c := m.mouse.counter; row == 0 && mo.X+m.editorX() >= c.x0 && mo.X+m.editorX() < c.x1 && mo.Button == tea.MouseLeft {
+			m.showDiagnostics()
+			return
+		}
+		if sw := m.stripeWidth(m.doc()); sw > 0 && mo.X >= m.paneWidth()-sw {
+			if mo.Button == tea.MouseLeft {
+				m.stripeClick(row)
+			}
+			return
+		}
 		m.editorClick(mo, row, n)
 	}
 }

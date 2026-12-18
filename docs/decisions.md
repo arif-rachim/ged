@@ -195,6 +195,23 @@ All of these were run by the integration tests in this environment.
   servers that answer on request (tsgo) are asked for up to 2000 files.
   basedpyright only reports opened files unless its own settings say more.
 
+## Problems in the editor
+
+- As in WebStorm: a popup describes the problems under the mouse after it
+  rests 500 ms, or at the cursor with `Ctrl+F1`; `F2` / `Shift+F2` go to
+  the next or previous one and show it. Any key closes the popup (`Esc`
+  does nothing else); a mouse popup closes when the mouse leaves the
+  problem and the popup.
+- Resting needs every mouse move, also without a button, so the mouse mode
+  is "all motion" (`?1003`). Terminals without it still have `Ctrl+F1`.
+- The count ("● 3  ▲ 2") is drawn over the right end of the first editor
+  row, like WebStorm's widget over the text, and only when there is
+  something to count. The stripe takes the last column only then too, so
+  files without problems keep their full width.
+- The stripe maps the whole file onto the editor's height; the part on
+  screen is shaded like a scroll bar thumb. A click on a mark goes to the
+  problem, elsewhere it scrolls there.
+
 ## Opening another project
 
 - One window holds one project, as when WebStorm opens a project in the
@@ -355,7 +372,7 @@ All of these were run by the integration tests in this environment.
 
 ## Rename (Phase 5)
 
-- Shift+F6 (JetBrains) with F2 as fallback. `prepareRename` is used when
+- Shift+F6 (JetBrains). F2 was a fallback until it became next problem, as in WebStorm. `prepareRename` is used when
   the server offers it, so the prompt starts with the server's idea of the
   name and refuses keywords and library symbols up front.
 - The whole `WorkspaceEdit` is checked before anything is written: edits
