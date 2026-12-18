@@ -334,6 +334,7 @@ var namedKeys = map[string]string{
 	"f5": "\x1b[15~", "f6": "\x1b[17~", "f7": "\x1b[18~", "f8": "\x1b[19~",
 	"f9": "\x1b[20~", "f10": "\x1b[21~", "f11": "\x1b[23~", "f12": "\x1b[24~",
 	"alt+f1": "\x1b[1;3P", "alt+f7": "\x1b[18;3~",
+	"shift+f2": "\x1b[1;2Q", "ctrl+f1": "\x1b[1;5P",
 	"ctrl+space": "\x00", "alt+space": "\x1b ",
 	"ctrl+/": "\x1f",
 }
@@ -444,6 +445,13 @@ func (s *Session) Click(x, y int) {
 	s.emu.SendMouse(uv.MouseClickEvent{X: x, Y: y, Button: uv.MouseLeft})
 	time.Sleep(20 * time.Millisecond)
 	s.emu.SendMouse(uv.MouseReleaseEvent{X: x, Y: y, Button: uv.MouseLeft})
+	time.Sleep(30 * time.Millisecond)
+}
+
+// Move moves the mouse to cell (x, y) without a button.
+func (s *Session) Move(x, y int) {
+	s.t.Helper()
+	s.emu.SendMouse(uv.MouseMotionEvent{X: x, Y: y, Button: uv.MouseNone})
 	time.Sleep(30 * time.Millisecond)
 }
 

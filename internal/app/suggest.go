@@ -330,6 +330,7 @@ func (m *Model) gotoProblem(dir int) {
 	m.recordJump()
 	d.Buf.SetCursor(buffer.Pos{Line: next, Col: col}, false)
 	d.WantCol = -1
+	m.showErrorDescription() // as WebStorm's F2 does
 }
 
 // ---- ged's own checks ------------------------------------------------------------------
