@@ -3,6 +3,7 @@ package app
 import (
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/view"
+	"slices"
 )
 
 // Split editor: two files, or two places of one file, side by side. The
@@ -145,8 +146,11 @@ func (m *Model) editorFrame(d *Document, v view.Viewport, w, h int, focused bool
 	copy(rows, st)
 	f := view.Frame{
 		Buf: d.Buf, Rows: rows, Sticky: len(st), Left: v.Left, Width: w, Height: h,
-		TabWidth: d.Indent.TabWidth, Spans: d.spans, Gutter: m.gutterFor(d), Changes: m.changeMarks(d),
+		TabWidth: d.Indent.TabWidth, Spans: d.coloredSpans(slices.Min(rows), slices.Max(rows)), Inlays: d.inlays, Gutter: m.gutterFor(d), Changes: m.changeMarks(d),
 		Folded: d.folds.has, Passive: !focused, Theme: m.theme,
+	}
+	if m.cfg.IndentGuides && isCode(d.Lang) {
+		f.Guides = d.guides
 	}
 	if f.Gutter == nil {
 		f.Gutter = map[int]view.GutterMark{}

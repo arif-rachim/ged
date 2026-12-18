@@ -29,6 +29,8 @@ func (m *Model) registerCommands() {
 	r.Register("split-right", "Split editor", do(m.splitRight))
 	r.Register("unsplit", "Close split", do(m.unsplit))
 	r.Register("switch-pane", "Split, or go to the other side", do(m.switchPane))
+	r.Register("toggle-inlay-hints", "Show or hide inlay hints", do(m.toggleInlayHints))
+	r.Register("quick-definition", "Quick definition", do(m.quickDefinition))
 	r.Register("fold", "Fold block", do(func() { m.foldLine(m.doc().Buf.Cursor.Line) }))
 	r.Register("unfold", "Unfold block", do(func() { m.unfoldLine(m.doc().Buf.Cursor.Line) }))
 	r.Register("fold-all", "Fold all", do(m.foldAll))

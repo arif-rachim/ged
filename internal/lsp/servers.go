@@ -60,6 +60,23 @@ func (s *Spec) shellcheck() string {
 	return ""
 }
 
+// tsHints turns on the inlay hints WebStorm shows: names of parameters
+// before literals, and inferred types.
+var tsHints = map[string]any{"inlayHints": map[string]any{
+	"parameterNames":           map[string]any{"enabled": "literals"},
+	"parameterTypes":           map[string]any{"enabled": true},
+	"variableTypes":            map[string]any{"enabled": true},
+	"propertyDeclarationTypes": map[string]any{"enabled": true},
+	"functionLikeReturnTypes":  map[string]any{"enabled": true},
+	"enumMemberValues":         map[string]any{"enabled": true},
+}}
+
+var goSettings = map[string]any{
+	"semanticTokens": true,
+	"hints": map[string]any{"parameterNames": true, "assignVariableTypes": true, "rangeVariableTypes": true,
+		"constantValues": true, "functionTypeParameters": true, "compositeLiteralFields": true},
+}
+
 // DefaultSpecs are the built-in servers, keyed by the language's Server
 // field (see internal/lang) plus "tailwind".
 var DefaultSpecs = map[string]*Spec{
@@ -74,6 +91,12 @@ var DefaultSpecs = map[string]*Spec{
 		Install:     "npm i -g @typescript/native-preview  (or: npm i -g typescript typescript-language-server)",
 		Packages:    Packages{Npm: []string{"@typescript/native-preview"}},
 		VersionArgs: []string{"--version"},
+		Settings:    map[string]any{"typescript": tsHints, "javascript": tsHints, "js/ts": tsHints},
+		InitOptions: map[string]any{"preferences": map[string]any{
+			"includeInlayParameterNameHints": "literals", "includeInlayFunctionParameterTypeHints": true,
+			"includeInlayVariableTypeHints": true, "includeInlayFunctionLikeReturnTypeHints": true,
+			"includeInlayPropertyDeclarationTypeHints": true, "includeInlayEnumMemberValueHints": true,
+		}},
 	},
 	"python": {
 		Name: "python",
@@ -138,6 +161,8 @@ var DefaultSpecs = map[string]*Spec{
 		Install:     "go install golang.org/x/tools/gopls@latest",
 		Packages:    Packages{Go: "golang.org/x/tools/gopls"},
 		VersionArgs: []string{"version"},
+		Settings:    map[string]any{"gopls": goSettings},
+		InitOptions: goSettings,
 	},
 	"bash": {
 		Name:        "bash",

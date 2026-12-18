@@ -140,6 +140,8 @@ func clientCapabilities() map[string]any {
 			"applyEdit":              true,
 			"fileOperations":         map[string]any{"willRename": true, "didRename": false},
 			"diagnostics":            map[string]any{"refreshSupport": true},
+			"inlayHint":              map[string]any{"refreshSupport": true},
+			"semanticTokens":         map[string]any{"refreshSupport": true},
 			"executeCommand":         map[string]any{},
 			"didChangeConfiguration": map[string]any{"dynamicRegistration": false},
 			"didChangeWatchedFiles":  map[string]any{"dynamicRegistration": false},
@@ -151,7 +153,7 @@ func clientCapabilities() map[string]any {
 		"textDocument": map[string]any{
 			"synchronization": map[string]any{"didSave": true, "dynamicRegistration": false},
 			"definition":      map[string]any{"linkSupport": true},
-			"diagnostic":      map[string]any{},
+			"diagnostic":      map[string]any{"tagSupport": map[string]any{"valueSet": []int{TagUnnecessary, TagDeprecated}}},
 			"implementation":  map[string]any{"linkSupport": true},
 			"typeDefinition":  map[string]any{"linkSupport": true},
 			"formatting":      map[string]any{},
@@ -183,7 +185,16 @@ func clientCapabilities() map[string]any {
 			"documentSymbol":     map[string]any{"hierarchicalDocumentSymbolSupport": true, "symbolKind": map[string]any{"valueSet": seq(1, 26)}},
 			"callHierarchy":      map[string]any{"dynamicRegistration": false},
 			"rename":             map[string]any{"prepareSupport": true},
-			"publishDiagnostics": map[string]any{"relatedInformation": false, "versionSupport": true},
+			"publishDiagnostics": map[string]any{"relatedInformation": false, "versionSupport": true, "tagSupport": map[string]any{"valueSet": []int{TagUnnecessary, TagDeprecated}}},
+			"inlayHint":          map[string]any{"dynamicRegistration": false},
+			"semanticTokens": map[string]any{
+				"dynamicRegistration": false,
+				"requests":            map[string]any{"full": true},
+				"formats":             []string{"relative"},
+				"tokenTypes": []string{"namespace", "type", "class", "enum", "interface", "struct", "typeParameter", "parameter", "variable",
+					"property", "enumMember", "event", "function", "method", "macro", "keyword", "modifier", "comment", "string", "number", "regexp", "operator", "decorator"},
+				"tokenModifiers": []string{"declaration", "definition", "readonly", "static", "deprecated", "abstract", "async", "modification", "documentation", "defaultLibrary"},
+			},
 		},
 		"window": map[string]any{"workDoneProgress": true},
 	}
@@ -216,7 +227,7 @@ func (c *Client) handle(method string, params json.RawMessage, isRequest bool) (
 		return []map[string]any{{"uri": PathToURI(c.Root), "name": filepath.Base(c.Root)}}, nil
 	case "client/registerCapability", "client/unregisterCapability", "window/workDoneProgress/create":
 		return nil, nil
-	case "workspace/diagnostic/refresh":
+	case "workspace/diagnostic/refresh", "workspace/inlayHint/refresh", "workspace/semanticTokens/refresh":
 		if c.notify != nil {
 			c.notify(Notification{Client: c, Method: method})
 		}

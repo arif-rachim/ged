@@ -10,6 +10,10 @@ func (m *Model) handleServiceMsg(msg tea.Msg) {
 	switch msg := msg.(type) {
 	case hoverRestMsg:
 		m.onHoverRest(msg)
+	case insightTickMsg:
+		m.onInsightTick(msg)
+	case insightMsg:
+		m.onInsight(msg)
 	case occurTickMsg:
 		m.onOccurTick(msg)
 	case occurMsg:

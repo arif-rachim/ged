@@ -28,6 +28,7 @@ ged is for that moment. It is one binary that behaves like the IDE you already k
 - **The shortcuts you already know.** `Shift` `Shift`, `Ctrl+B`, `Alt+F7`, `Shift+F6`, `Ctrl+Shift+F`: the WebStorm keymap, with an `Alt` fallback for every key a terminal cannot send.
 - **Real code intelligence.** Go to definition, find usages, call hierarchy, hover, diagnostics, rename and autocomplete come from language servers; ged offers to install a missing one.
 - **Problems where you look.** Rest the mouse on a wavy underline, or press `Ctrl+F1`, for the full message. The editor's top right corner counts errors and warnings (click it for the list), and marks on its right edge show where they are in the file.
+- **Reads the code for you.** Names of parameters and inferred types show inside the lines, names are coloured by what they are, and code nothing uses is faded (deprecated names are struck out). `Ctrl+Shift+I` shows a definition without leaving the file, and renaming happens right in the text.
 - **Suggested fixes.** The best repair for a problem shows behind its line; `Alt+Enter` applies it or lists the others.
 - **Git, tests and scripts built in.** Commit, blame and file history, and run a test or a `package.json` script without leaving the editor.
 - **Useful with zero servers.** Highlighting, find in files and Search Everywhere work out of the box through a built-in symbol index. Every language server is optional.
@@ -130,6 +131,7 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Hover | `Ctrl+K` | |
 | Autocomplete (opens by itself while typing; `Tab` or `Enter` accepts, `↑`/`↓` choose, `Esc` closes) | `Ctrl+Space` | |
 | Problems in file | `Alt+E` | |
+| Quick definition (a popup; `Enter` goes there) | `Ctrl+Shift+I` | `Alt+Q` |
 | Back / Forward to where you were | `Alt+Left` / `Alt+Right` | `Ctrl+Alt+Left` / `Right`, `Alt+[` / `Alt+]` |
 | Next / previous result | `F3` / `Shift+F3` | |
 | Next / previous tab | `Ctrl+PgDn` / `Ctrl+PgUp` | `Ctrl+Tab` / `Ctrl+Shift+Tab` (kitty terminals) |
@@ -209,6 +211,9 @@ mouse = true          # click, drag to select, wheel; false leaves the mouse to 
 menu_bar = true       # menu bar on the top row (F10 still opens it when false)
 project_tree = true   # show the project tree at start-up
 fix_hints = true      # show the best repair behind a line with a problem
+inlay_hints = true    # names of parameters and inferred types inside the lines
+semantic_colors = true # colour names by what the language server says they are
+indent_guides = true  # thin lines for the levels of indentation
 sticky_lines = true   # keep the start of the current blocks at the top
 format_on_save = false  # reformat on Ctrl+S (never on autosave)
 eslint_on_save = false  # run eslint --fix on Ctrl+S

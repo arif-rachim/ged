@@ -112,6 +112,8 @@ var DefaultBindings = [][2]string{
 	{"alt+[", "nav-back"},
 	{"alt+]", "nav-forward"},
 	{"ctrl+k", "hover"},
+	{"ctrl+shift+i", "quick-definition"},
+	{"alt+q", "quick-definition"},
 	{"ctrl+shift+u", "undo-replace-in-files"},
 	{"alt+e", "show-diagnostics"},
 	{"alt+shift+e", "show-project-problems"},

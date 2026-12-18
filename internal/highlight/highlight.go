@@ -30,6 +30,11 @@ const (
 	Heading
 	Emphasis
 	Error
+	// Only language servers can tell these.
+	Parameter
+	Property
+	TypeParam
+	Namespace
 )
 
 // Span is a styled run within one line, in rune columns [Start, End).
