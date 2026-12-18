@@ -65,9 +65,10 @@ func (m *Model) tabLabels() []string {
 }
 
 type tabCell struct {
-	text  string // label including padding
+	icon  view.Icon
+	name  string
 	dirty bool
-	width int
+	width int // " TS name × "
 }
 
 // renderTabs draws the tab bar: one tab per open file, the active tab
@@ -75,7 +76,7 @@ type tabCell struct {
 // tabs do not fit, and "active/total" on the right.
 func (m *Model) renderTabs() string {
 	th := m.theme
-	width := m.width
+	width := m.mainWidth()
 	labels := m.tabLabels()
 	cells := make([]tabCell, len(m.docs))
 	for i, d := range m.docs {
@@ -86,11 +87,8 @@ func (m *Model) renderTabs() string {
 		if d.Deleted {
 			name += " ✗"
 		}
-		c := tabCell{text: " " + name + " ", dirty: d.Buf.Dirty()}
-		c.width = view.StringWidth(c.text)
-		if c.dirty {
-			c.width += 2 // "● "
-		}
+		c := tabCell{icon: view.FileIcon(d.Path), name: name, dirty: d.Buf.Dirty()}
+		c.width = 7 + view.StringWidth(name)
 		cells[i] = c
 	}
 
@@ -150,20 +148,26 @@ func (m *Model) renderTabs() string {
 			st = th.TabActive
 		}
 		x0 := w
-		text := c.text
-		if w+c.width > avail {
-			text = view.Fit(text, max(0, avail-w-boolInt(c.dirty)*2))
+		if w+c.width > avail { // the last one, cut
+			put(st, view.Fit(" "+c.icon.Glyph+" "+c.name, max(0, avail-w)))
+			m.tabHits = append(m.tabHits, tabHit{x0: x0, x1: w, doc: i})
+			break
 		}
-		put(st, text)
-		if c.dirty && w+2 <= avail {
-			ds := st
-			ds.FG = th.TabDirty
-			put(ds, "● ")
+		// An unsaved file shows a dot where the close button is.
+		close, cs := "×", st
+		cs.FG = th.TabBar.FG
+		if c.dirty {
+			close, cs.FG = "●", th.TabDirty
 		}
-		m.tabHits = append(m.tabHits, tabHit{x0: x0, x1: w, doc: i})
-		if w < avail {
-			put(th.TabBar, " ")
-		}
+		is := st
+		is.FG, is.Bold = c.icon.FG, true
+		put(st, " ")
+		put(is, c.icon.Glyph)
+		put(st, " "+c.name+" ")
+		cx := w
+		put(cs, close)
+		put(st, " ")
+		m.tabHits = append(m.tabHits, tabHit{x0: x0, x1: w, close: cx, doc: i})
 	}
 	right := ""
 	if hi < len(cells)-1 {
@@ -183,13 +187,6 @@ func (m *Model) renderTabs() string {
 		put(th.TabBar, strings.Repeat(" ", width-w))
 	}
 	return sb.String() + view.Reset
-}
-
-func boolInt(b bool) int {
-	if b {
-		return 1
-	}
-	return 0
 }
 
 // ---- tab commands ------------------------------------------------------
@@ -255,7 +252,7 @@ func (m *Model) switchTabPicker() {
 			if d == m.lastDoc {
 				sel = len(items) // Enter goes back to the previous tab
 			}
-			items = append(items, ui.Item{Badge: badge, Label: labels[i], Hits: r.Positions, Detail: detail, Right: strconv.Itoa(i + 1), Data: d})
+			items = append(items, ui.Item{Badge: badge, BadgeFG: m.theme.TabDirty, Icon: view.FileIcon(d.Path), Label: labels[i], Hits: r.Positions, Detail: detail, Right: strconv.Itoa(i + 1), Data: d})
 		}
 		n := len(items)
 		for _, f := range m.sym.recentFiles {
@@ -270,7 +267,7 @@ func (m *Model) switchTabPicker() {
 			if len(items) == n && n > 0 {
 				items = append(items, ui.Item{Header: true, Label: "Closed"})
 			}
-			items = append(items, ui.Item{Badge: " ", Label: rel, Hits: r.Positions, Data: f})
+			items = append(items, ui.Item{Badge: " ", Icon: view.FileIcon(rel), Label: rel, Hits: r.Positions, Data: f})
 		}
 		p.list.SetItems(items)
 		if q == "" {

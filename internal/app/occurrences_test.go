@@ -2,6 +2,7 @@ package app
 
 import (
 	"fmt"
+	"github.com/arif-rachim/ged/internal/view"
 	"strings"
 	"testing"
 
@@ -38,7 +39,7 @@ func TestOccurrencesWithoutServer(t *testing.T) {
 	if got := h.occurrences(); got != want {
 		t.Fatalf("click: %q", got)
 	}
-	if scr := h.m.Render()[ty+1]; !strings.Contains(scr, fmt.Sprintf("48;5;%dm", h.m.theme.Occur)) {
+	if scr := h.m.Render()[ty+1]; !strings.Contains(scr, view.BGParam(h.m.theme.Occur)) {
 		t.Fatalf("not drawn: %q", scr)
 	}
 	h.key(tea.KeyRight, 0) // inside the word, then out of it

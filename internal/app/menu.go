@@ -187,7 +187,7 @@ func (m *Model) menuClick(mo tea.Mouse) bool {
 	}
 	s := m.menu
 	inX := mo.X >= s.x-1 && mo.X <= s.x+s.w
-	if inX && (mo.Y == s.y-1 || mo.Y == s.y+s.h || mo.Y == s.y+s.h+1) || (mo.X == s.x-1 || mo.X == s.x+s.w) && mo.Y >= s.y && mo.Y < s.y+s.h {
+	if inX && (mo.Y == s.y-2 || mo.Y == s.y-1 || mo.Y == s.y+s.h || mo.Y == s.y+s.h+1) || (mo.X == s.x-1 || mo.X == s.x+s.w) && mo.Y >= s.y && mo.Y < s.y+s.h {
 		return true // border or padding
 	}
 	if mo.X < s.x || mo.X >= s.x+s.w || mo.Y < s.y || mo.Y >= s.y+s.h {
@@ -206,9 +206,9 @@ func (m *Model) renderMenuBar() string {
 	var sb strings.Builder
 	w := 0
 	for i, d := range menus {
-		st := th.Status
+		st := th.MenuBar
 		if m.menu.open && !m.menu.context && m.menu.menu == i {
-			st = th.PanelSel
+			st = th.MenuOpen
 		}
 		t := view.Fit(" "+d.title+" ", min(len(d.title)+2, m.width-w))
 		sb.WriteString(st.SGR() + t)
@@ -230,7 +230,9 @@ func (m *Model) renderMenuBar() string {
 	return sb.String() + th.StatusDim.SGR() + hint + view.Reset
 }
 
-// renderMenu draws the open menu below its title or next to the click.
+// renderMenu draws the open menu below its title or next to the click, in
+// WebStorm's way: a rounded box, the chosen entry on a blue bar inset from
+// the edges, keys grey on the right, thin lines between groups.
 func (m *Model) renderMenu(lines []string) {
 	s := &m.menu
 	if !s.open {
@@ -242,10 +244,10 @@ func (m *Model) renderMenu(lines []string) {
 		lw = max(lw, view.StringWidth(it.label))
 		kw = max(kw, view.StringWidth(it.key))
 	}
-	s.w = max(1, min(lw+kw+7, m.width-2))
+	s.w = max(1, min(lw+kw+9, m.width-2))
 	// Rows between the top row and the status bar, minus border and padding.
-	s.h = max(1, min(len(items), len(lines)-5))
-	outer := s.h + 3
+	s.h = max(1, min(len(items), len(lines)-6))
+	outer := s.h + 4
 	x, y := 0, 1
 	if s.context {
 		x, y = s.atX, s.atY+1
@@ -261,19 +263,26 @@ func (m *Model) renderMenu(lines []string) {
 		}
 	}
 	x = max(0, min(x, m.width-s.w-2))
-	s.x, s.y = x+1, y+1
+	s.x, s.y = x+1, y+2
 	s.top = max(0, s.sel-s.h+1)
 	th := m.theme
-	var rows []string
+	edge := th.Panel.SGR() + " "
+	rows := []string{th.Panel.SGR() + strings.Repeat(" ", s.w) + view.Reset}
 	for i := s.top; i < s.top+s.h; i++ {
-		st, row := th.Panel, "  "+view.Fit(items[i].label, lw)+"   "+view.Fit(items[i].key, kw)+"  "
-		switch {
-		case items[i].label == "":
-			st, row = th.PanelDim, "  "+strings.Repeat("─", max(0, s.w-4))+"  "
-		case i == s.sel:
-			st = th.PanelSel
+		it := items[i]
+		if it.label == "" {
+			rows = append(rows, edge+th.Separator.SGR()+strings.Repeat("─", max(0, s.w-2))+edge+view.Reset)
+			continue
 		}
-		rows = append(rows, st.SGR()+view.Fit(row, s.w)+view.Reset)
+		st, ks := th.Panel, th.PanelDim
+		if i == s.sel {
+			st = th.PanelSel
+			ks.BG = st.BG
+		}
+		inner := max(0, s.w-2)
+		label := view.Fit(" "+it.label, max(0, inner-kw-2))
+		key := view.Fit(it.key, min(kw, inner)) + " "
+		rows = append(rows, edge+st.SGR()+label+ks.SGR()+view.Fit(key, inner-view.StringWidth(label))+edge+view.Reset)
 	}
 	m.drawPopup(lines, m.frame(rows, s.w), x, y, s.w+2)
 }

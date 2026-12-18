@@ -132,7 +132,7 @@ func TestGotoFile(t *testing.T) {
 	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
 	s.WaitFor("func main()")
 	s.Press("alt+n")
-	s.WaitFor("[Files]")
+	s.WaitTab("Files")
 	s.Type("app.ts")
 	s.WaitFirstResult("app.ts", "web/app.ts")
 	s.Press("enter")
@@ -155,11 +155,11 @@ func TestCommandPaletteRunsAction(t *testing.T) {
 	s := Start(t, Options{Files: project, Args: []string{"main.go"}})
 	s.WaitFor("func main()")
 	s.Press("alt+a")
-	s.WaitFor("[Actions]")
+	s.WaitTab("Actions")
 	s.Type("go to line")
 	s.WaitFirstResult("go to line", "Go to line[:column]")
 	s.Press("enter")
-	s.WaitGone("[Actions]")
+	s.WaitGone("Search Everywhere")
 	s.WaitFor("Go to line[:column]")
 }
 
@@ -195,10 +195,10 @@ func TestPickerByMouse(t *testing.T) {
 	s.Type("util")
 	s.WaitFirstResult("util", "util.go")
 	_, y := s.Locate("› util")
-	s.Click(30, y+1)
+	s.Click(30, y+2) // below the input and the line under it
 	s.waitActive("util.go")
 	s.Press("ctrl+p")
-	s.WaitFor("[Files]")
+	s.WaitTab("Files")
 	s.Click(1, 20)
-	s.WaitGone("[Files]")
+	s.WaitGone("Search Everywhere")
 }

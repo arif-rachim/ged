@@ -19,11 +19,11 @@ import (
 func (s *Session) Run(title string) {
 	s.t.Helper()
 	s.Press("alt+a")
-	s.WaitFor("[Actions]")
+	s.WaitTab("Actions")
 	s.Type(title)
 	s.WaitFirstResult(title, title)
 	s.Press("enter")
-	s.WaitGone("[Actions]")
+	s.waitScreen("the palette to close", func(string) bool { return !s.tabChosen("Actions") })
 }
 
 // GotoLine moves the cursor with the go to line prompt ("3:5").

@@ -1,6 +1,7 @@
 package app
 
 import (
+	"github.com/arif-rachim/ged/internal/view"
 	"strings"
 	"testing"
 	"time"
@@ -164,9 +165,45 @@ func TestMouseTabs(t *testing.T) {
 		t.Fatalf("active %s", h.m.Active().Name())
 	}
 	h.m.Render()
-	h.update(tea.MouseClickMsg{X: 10, Y: 1, Button: tea.MouseMiddle})
+	h.update(tea.MouseClickMsg{X: 15, Y: 1, Button: tea.MouseMiddle})
 	if len(h.m.Docs()) != 1 || h.m.Active().Name() != "a.txt" {
 		t.Fatalf("middle click: %d docs, active %s", len(h.m.Docs()), h.m.Active().Name())
+	}
+}
+
+// The × of a tab closes it, as in WebStorm; an unsaved file shows a dot
+// there instead.
+func TestMouseTabCloseButton(t *testing.T) {
+	h := newHarness(t, map[string]string{"a.txt": "a", "b.txt": "b"}, "a.txt", "b.txt")
+	top := strings.Split(h.screen(), "\n")[1]
+	if !strings.Contains(top, "≡  a.txt × ") {
+		t.Fatalf("tab bar %q", top)
+	}
+	h.typeText("x")
+	if top = strings.Split(h.screen(), "\n")[1]; !strings.Contains(top, "b.txt ● ") {
+		t.Fatalf("unsaved tab %q", top)
+	}
+	h.clickAt(len([]rune(top[:strings.Index(top, "×")])), 1, 0)
+	if len(h.m.Docs()) != 1 || h.m.Active().Name() != "b.txt" {
+		t.Fatalf("after close: %d docs, active %s", len(h.m.Docs()), h.m.Active().Name())
+	}
+}
+
+func TestThemeSetting(t *testing.T) {
+	h := newHarness(t, map[string]string{"a.txt": "a"}, "a.txt")
+	if h.m.theme != &view.DefaultTheme || !strings.Contains(h.m.Render()[2], "48;2;30;31;34") {
+		t.Fatal("WebStorm's dark theme is the default")
+	}
+	h.cfg.Theme = "classic"
+	h.m = h.newModel("a.txt")
+	defer view.Use(&view.DefaultTheme)
+	if h.m.theme != &view.ClassicTheme || strings.Contains(h.m.Render()[2], "48;2;") {
+		t.Fatal("classic theme not used")
+	}
+	h.cfg.Theme = "solarized"
+	h.m = h.newModel("a.txt")
+	if h.m.theme != &view.DefaultTheme || !strings.Contains(h.m.Status(), "Unknown theme") {
+		t.Fatalf("unknown theme: %q", h.m.Status())
 	}
 }
 
@@ -205,14 +242,14 @@ func TestMouseWithProjectTree(t *testing.T) {
 	if tw == 0 || strings.Join(h.treeNames(), ",") != "src,main.go" {
 		t.Fatalf("setup: width %d rows %v", tw, h.treeNames())
 	}
-	// Row 0 of the tree list is at y=3 (y=2 is its title): click src.
-	h.clickAt(3, 3, 0)
+	// Row 0 of the tree list is at y=2 (y=1 is its title): click src.
+	h.clickAt(3, 2, 0)
 	if strings.Join(h.treeNames(), ",") != "src,  app.ts,main.go" {
 		t.Fatalf("folder click: %v", h.treeNames())
 	}
 	// Double click app.ts opens it.
-	h.clickAt(3, 4, 0)
-	h.clickAt(3, 4, 0)
+	h.clickAt(3, 3, 0)
+	h.clickAt(3, 3, 0)
 	if h.m.Active().Name() != "app.ts" || h.m.tree.focused {
 		t.Fatalf("active %s, tree focused %v", h.m.Active().Name(), h.m.tree.focused)
 	}

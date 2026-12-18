@@ -3,6 +3,7 @@
 package e2e
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -155,11 +156,13 @@ func TestGoplsHighlightsOnlyTheSameSymbol(t *testing.T) {
 	s.Press("ctrl+g")
 	s.Type("6:16\n")
 	s.WaitCursor(6, 16)
+	// Highlighted cells have another ground than the "f" of "func".
 	marked := func(line string) int {
-		_, y := s.Locate(line)
+		x0, y := s.Locate(line)
+		ground := fmt.Sprint(s.emu.CellAt(x0, y).Style.Bg)
 		n := 0
 		for x := 0; x < termW; x++ {
-			if c := s.emu.CellAt(x, y); c != nil && c.Content == "v" && c.Style.Bg != nil {
+			if c := s.emu.CellAt(x, y); c != nil && c.Content == "v" && fmt.Sprint(c.Style.Bg) != ground {
 				n++
 			}
 		}

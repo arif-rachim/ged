@@ -4,7 +4,6 @@ package e2e
 
 import (
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -40,11 +39,11 @@ func TestEveryCommandRuns(t *testing.T) {
 				files[k] = v
 			}
 			s := Start(t, Options{Files: files, Args: []string{"main.go", name}, Env: []string{"EDITOR=true"}})
-			s.WaitFor("Project:")
+			s.WaitFor("Project  ")
 			for _, title := range titles {
 				s.Press("esc", "esc")
 				s.Press("alt+a")
-				s.waitScreen("the palette before "+title, func(scr string) bool { return strings.Contains(scr, "[Actions]") })
+				s.waitScreen("the palette before "+title, func(string) bool { return s.tabChosen("Actions") })
 				s.Paste(title)
 				s.WaitFirstResult(title, title)
 				s.Press("enter")

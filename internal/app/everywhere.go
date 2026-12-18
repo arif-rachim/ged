@@ -10,6 +10,7 @@ import (
 	"github.com/arif-rachim/ged/internal/lsp"
 	"github.com/arif-rachim/ged/internal/symbols"
 	"github.com/arif-rachim/ged/internal/ui"
+	"github.com/arif-rachim/ged/internal/view"
 )
 
 const (
@@ -298,13 +299,13 @@ func (m *Model) symbolItem(h symbols.Hit) ui.Item {
 		hits = shifted
 	}
 	sym := h.Symbol
-	return ui.Item{Badge: h.Kind.Badge(), Label: label, Hits: hits, Detail: relPath(m.root, h.Path) + ":" + itoa(h.Line+1),
+	return ui.Item{Badge: h.Kind.Badge(), BadgeFG: kindColor(h.Kind), Label: label, Hits: hits, Detail: relPath(m.root, h.Path) + ":" + itoa(h.Line+1),
 		Data: everywhereTarget{path: h.Path, line: h.Line, col: h.Col, sym: &sym}}
 }
 
 func (m *Model) fileItem(p string, score int, pos []int) scored {
 	rel := filepath.ToSlash(relPath(m.root, p))
-	return scored{ui.Item{Badge: "F", Label: rel, Hits: pos, Data: everywhereTarget{path: p}}, score}
+	return scored{ui.Item{Icon: view.FileIcon(rel), Label: rel, Hits: pos, Data: everywhereTarget{path: p}}, score}
 }
 
 // runEverywhere computes local results; with lspToo it also asks the
@@ -728,4 +729,25 @@ func splitQualified(name, container string) (string, string) {
 		c = c[j+1:]
 	}
 	return n, c
+}
+
+// kindColor is the colour of a symbol kind's badge, after WebStorm's icons.
+func kindColor(k symbols.Kind) int {
+	switch k {
+	case symbols.KClass, symbols.KEnum:
+		return view.RGB(0x548AF7)
+	case symbols.KInterface, symbols.KType:
+		return view.RGB(0x6AAB73)
+	case symbols.KFunction:
+		return view.RGB(0xC77DBB)
+	case symbols.KMethod:
+		return view.RGB(0xE0855A)
+	case symbols.KVariable, symbols.KKey:
+		return view.RGB(0xF2C55C)
+	case symbols.KConstant:
+		return view.RGB(0xC77DBB)
+	case symbols.KHeading:
+		return view.RGB(0x70AEFF)
+	}
+	return 0
 }

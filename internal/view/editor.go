@@ -14,6 +14,8 @@ type Mark struct {
 	Start, End int // rune columns
 	BG         int // -1: as it is
 	Underline  bool
+	Curly      bool // a wavy underline
+	UL         int  // underline colour, 0 for the text's
 }
 
 // GutterMark is a one-character marker in the gutter (diagnostics).
@@ -124,23 +126,32 @@ func Render(f Frame) []string {
 			sb.WriteString(th.Gutter.SGR() + Fit(f.Side(ln), f.SideWidth) + Reset)
 		}
 		if ln >= f.Buf.LineCount() {
-			sb.WriteString(th.Gutter.SGR())
-			sb.WriteString(Fit("~", gw))
 			sb.WriteString(Reset)
-			sb.WriteString(strings.Repeat(" ", tw))
+			sb.WriteString(strings.Repeat(" ", gw+tw))
 			out = append(out, sb.String())
 			continue
+		}
+		// The cursor's line is tinted from the gutter to the right edge.
+		bg := -1
+		if row < f.Sticky {
+			bg = th.Sticky
+		} else if ln == f.Buf.Cursor.Line && !f.Passive && th.CaretRow >= 0 && !f.Buf.HasSelection() {
+			bg = th.CaretRow
 		}
 		// Gutter.
 		gs := th.Gutter
 		if ln == f.Buf.Cursor.Line && !f.Passive {
 			gs = th.GutterCur
 		}
+		gs.BG = bg
 		mark := " "
 		ms := gs
 		if gm, ok := f.Gutter[ln]; ok {
 			mark = string(gm.Char)
 			ms = gm.Style
+			if ms.BG < 0 {
+				ms.BG = bg
+			}
 		}
 		sb.WriteString(ms.SGR())
 		sb.WriteString(mark)
@@ -149,7 +160,11 @@ func Render(f Frame) []string {
 		sb.WriteString(strings.Repeat(" ", gw-2-len(num)))
 		sb.WriteString(num)
 		if c, ok := f.Changes[ln]; ok {
-			sb.WriteString(c.Style.SGR() + string(c.Char) + Reset)
+			cs := c.Style
+			if cs.BG < 0 {
+				cs.BG = bg
+			}
+			sb.WriteString(cs.SGR() + string(c.Char) + Reset)
 		} else {
 			sb.WriteString(" ")
 		}
@@ -164,12 +179,8 @@ func Render(f Frame) []string {
 				bs, be = s, e
 			}
 		}
-		bg := -1
-		if row < f.Sticky {
-			bg = th.Sticky
-		}
 		// Behind the text: dots for hidden lines, or a note.
-		lw, tail, ts := tw, "", Style{FG: 250, BG: 238}
+		lw, tail, ts := tw, "", th.FoldTail
 		if f.Folded != nil && f.Folded(ln) {
 			tail = "⋯ "
 		} else if n := f.Notes[ln]; n != "" {
@@ -194,7 +205,7 @@ func Render(f Frame) []string {
 		}
 		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, lw, f.TabWidth, spans, f.lineMarks(ln, th), f.Carets[ln], hasSel, sel, bs, be, bg, th)
 		if tail != "" {
-			sb.WriteString(Reset + ts.SGR() + tail + Reset)
+			sb.WriteString(Reset + ts.SGR() + tail + Reset + Style{FG: -1, BG: bg}.SGR())
 			sb.WriteString(strings.Repeat(" ", max(0, tw-lw-StringWidth(tail))))
 		}
 		sb.WriteString(Reset)
@@ -260,6 +271,10 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 					st.BG = m.BG
 				}
 				st.Underline = st.Underline || m.Underline
+				st.Curly = st.Curly || m.Curly
+				if m.UL > 0 {
+					st.UL = m.UL
+				}
 			}
 		}
 		if hasSel && inSel(sel, ln, i) {
@@ -299,6 +314,7 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 	}
 	if out < width && vc >= left && ((bs == len(line) && bs == be) || slices.Contains(carets, len(line))) { // caret at the line end
 		st := th.Text
+		st.BG = bg
 		st.Reverse = true
 		emit(st, " ", 1)
 	}

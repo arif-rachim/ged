@@ -11,7 +11,7 @@ A small, fast terminal code editor written in Go, with JetBrains-style shortcuts
 [![Go](https://img.shields.io/github/go-mod/go-version/arif-rachim/ged)](go.mod)
 ![Platforms](https://img.shields.io/badge/platform-Linux%20%7C%20macOS%20%7C%20Windows-blue)
 
-<!-- TODO: add a screenshot or GIF here, e.g. docs/demo.gif -->
+<img src="docs/screenshot.png" alt="ged with the project tree, tabs and a right-click menu" width="800">
 
 </div>
 
@@ -31,6 +31,7 @@ ged is for that moment. It is one binary that behaves like the IDE you already k
 - **Git, tests and scripts built in.** Commit, blame and file history, and run a test or a `package.json` script without leaving the editor.
 - **Useful with zero servers.** Highlighting, find in files and Search Everywhere work out of the box through a built-in symbol index. Every language server is optional.
 - **Project-wide search and replace.** Find in files searches while you type. Replace in files shows a preview first and can be undone with one key.
+- **Looks like WebStorm.** The colours of WebStorm's dark theme, file icons in the tree and tabs, a close button on every tab, menus and popups drawn the JetBrains way, and errors underlined with a wavy line.
 - **A full mouse, if you want it.** Menu bar, right-click menus, tabs, a project tree, and rectangular selection with `Ctrl+drag`.
 - **Hard to lose work.** Autosave, crash-recovery backups, and an optional hot exit that restores unsaved buffers on the next start.
 - **Runs everywhere.** Ready-made binaries for Linux, macOS and Windows, on amd64 and arm64.
@@ -198,6 +199,7 @@ While ged uses the mouse, the terminal's own selection usually needs `Shift+drag
 
 ```toml
 hot_exit = false      # quit without asking; restore unsaved buffers next start
+theme = "webstorm-dark" # or "classic", ged's first 256-colour look
 mouse = true          # click, drag to select, wheel; false leaves the mouse to the terminal
 menu_bar = true       # menu bar on the top row (F10 still opens it when false)
 project_tree = true   # show the project tree at start-up
@@ -239,6 +241,7 @@ disabled = true
 go test ./...                      # unit + integration + end-to-end tests (missing servers are skipped)
 go test -short ./...               # skip the language-server tests
 go test ./e2e/ -v                  # only the end-to-end tests
+GED_SHOTS=/tmp/shots go test -run TestShots ./e2e/  # save the main screens as HTML, colours included
 go vet ./... && staticcheck ./...
 ```
 

@@ -75,7 +75,7 @@ func TestCaretsColumnsCopyAndClick(t *testing.T) {
 	h.ctrl('v')
 	h.want("paste one each", "ba\ndc\nfe\n")
 	// A screen with every caret.
-	if scr := strings.Join(h.m.Render(), "\n"); strings.Count(scr, "\x1b[0;7m") != 2 {
+	if scr := strings.Join(h.m.Render(), "\n"); strings.Count(scr, "\x1b[0;7;") != 2 {
 		t.Fatalf("carets not drawn: %q", scr)
 	}
 	// Alt+click adds, again removes; a plain click ends it.

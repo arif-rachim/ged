@@ -120,7 +120,7 @@ func (m *Model) listProblems(partly bool) {
 				continue // hints would bury the rest
 			}
 			badge := map[int]string{1: "E", 2: "W"}[dg.severity]
-			rows = append(rows, ui.Item{Badge: badge, Indent: 1, Label: itoa(dg.line+1) + ": " + strings.ReplaceAll(dg.message, "\n", " "),
+			rows = append(rows, ui.Item{Badge: badge, BadgeFG: m.severityColor(dg.severity), Indent: 1, Label: itoa(dg.line+1) + ": " + strings.ReplaceAll(dg.message, "\n", " "),
 				Detail: dg.source, Data: resultTarget{abs: p, line: dg.line}})
 		}
 		if len(rows) > 0 {
@@ -175,4 +175,15 @@ func (m *Model) onTodos(msg todosMsg) {
 	info := plural(len(msg.list), "note") + " in " + plural(files, "file")
 	m.showResults("TODO", info, items)
 	m.setStatus(info)
+}
+
+// severityColor is the colour of a problem's badge.
+func (m *Model) severityColor(sev int) int {
+	switch sev {
+	case lsp.SevError:
+		return m.theme.Error.FG
+	case lsp.SevWarning:
+		return m.theme.Warning.FG
+	}
+	return m.theme.Info.FG
 }

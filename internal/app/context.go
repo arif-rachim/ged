@@ -37,8 +37,9 @@ func (m *Model) contextClick(mo tea.Mouse) {
 	reg, row := m.regionAt(mo.Y)
 	switch reg {
 	case regTabs:
+		x := mo.X - m.treeWidth() // the tabs start right of the tree
 		for _, h := range m.tabHits {
-			if mo.X >= h.x0 && mo.X < h.x1 && h.doc < len(m.docs) {
+			if x >= h.x0 && x < h.x1 && h.doc < len(m.docs) {
 				m.goToTab(h.doc)
 				m.tabContext(mo)
 				return
@@ -176,7 +177,7 @@ func (m *Model) tabContext(mo tea.Mouse) {
 func (m *Model) treeContext(mo tea.Mouse) {
 	t := m.tree
 	m.focusTree()
-	row := mo.Y - m.menuHeight() - 2
+	row := mo.Y - m.menuHeight() - 1
 	i := t.top + row
 	if row < 0 || i >= len(t.rows) {
 		// The title or the empty part: the project itself.

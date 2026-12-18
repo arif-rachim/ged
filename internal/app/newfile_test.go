@@ -56,8 +56,8 @@ func TestNewFileInSelectedFolderNeverOverwrites(t *testing.T) {
 	h := newHarness(t, map[string]string{"main.py": "m\n", "pkg/a.py": "keep\n"}, "main.py")
 	h.m.RunCommand("toggle-project-tree")
 	h.selectTree("pkg")
-	row := []rune(strings.Split(h.screen(), "\n")[2])
-	h.clickAt(strings.IndexRune(string(row), '+'), 2, 0)
+	row := []rune(strings.Split(h.screen(), "\n")[1])
+	h.clickAt(strings.IndexRune(string(row), '+'), 1, 0)
 	if h.m.picker == nil {
 		t.Fatal("+ did not open the type list")
 	}

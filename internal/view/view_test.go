@@ -2,14 +2,15 @@ package view
 
 import (
 	"regexp"
+	"strings"
 	"testing"
 
 	"github.com/arif-rachim/ged/internal/buffer"
 )
 
-var ansi = regexp.MustCompile(`\x1b\[[0-9;]*m`)
+var sgrRe = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 
-func strip(s string) string { return ansi.ReplaceAllString(s, "") }
+func strip(s string) string { return sgrRe.ReplaceAllString(s, "") }
 
 func TestWidths(t *testing.T) {
 	line := []rune("a\t漢😀b")
@@ -58,5 +59,31 @@ func TestFollow(t *testing.T) {
 	v.Follow(0, 100, 20, 80)
 	if v.Top != 0 || v.Left != 21 {
 		t.Errorf("top=%d left=%d", v.Top, v.Left)
+	}
+}
+
+func TestRGBColours(t *testing.T) {
+	defer Use(&DefaultTheme)
+	Use(&ClassicTheme)
+	if got := (Style{FG: RGB(0x102030), BG: 4}).SGR(); got != "\x1b[0;38;2;16;32;48;48;5;4m" {
+		t.Errorf("rgb: %q", got)
+	}
+	if Plain.SGR() != "\x1b[0m" || Reset != "\x1b[0m" {
+		t.Errorf("classic base: %q %q", Plain.SGR(), Reset)
+	}
+	Use(&DefaultTheme)
+	if got := Plain.SGR(); got != "\x1b[0;38;2;188;190;196;48;2;30;31;34m" || Reset != got {
+		t.Errorf("base colours: %q, reset %q", got, Reset)
+	}
+	if got := (Style{FG: -1, BG: -1, Curly: true, UL: RGB(0xFF0000)}).SGR(); !strings.Contains(got, ";4:3;") || !strings.HasSuffix(got, ";58;2;255;0;0m") {
+		t.Errorf("wavy underline: %q", got)
+	}
+}
+
+func TestFileIcons(t *testing.T) {
+	for name, want := range map[string]string{"a.ts": "TS", "src/App.TSX": "TS", ".env.local": "$ ", "Makefile": "≡ ", "x.json": "{}"} {
+		if got := FileIcon(name).Glyph; got != want {
+			t.Errorf("%s: %q, want %q", name, got, want)
+		}
 	}
 }

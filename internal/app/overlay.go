@@ -295,20 +295,21 @@ func (m *Model) renderPicker(lines []string, top, height int) (int, int) {
 	cw := max(1, inner-2)
 	x := (m.width - w) / 2
 	y := top
-	// Title + tabs.
+	// Title and tabs, the chosen one on a lighter ground as in WebStorm's
+	// Search Everywhere; the count on the right.
 	var sb strings.Builder
-	sb.WriteString(" " + p.title)
+	sb.WriteString(th.PanelHead.SGR() + " " + p.title + "  ")
 	for i, t := range p.tabs {
+		st := th.PanelDim
 		if i == p.tab {
-			sb.WriteString("  [" + t + "]")
-		} else {
-			sb.WriteString("   " + t + " ")
+			st = th.PanelTab
 		}
+		sb.WriteString(st.SGR() + " " + t + " " + th.Panel.SGR() + " ")
 	}
 	sw := view.StringWidth(p.status) + 1
-	rows := []string{th.PanelSel.SGR() + view.Fit(sb.String(), inner-sw) + view.Fit(p.status+" ", sw) + view.Reset}
+	rows := []string{view.FitANSI(sb.String(), inner-sw, th.Panel) + th.PanelDim.SGR() + view.Fit(p.status+" ", sw) + view.Reset}
 	line, cx := p.input.Render(cw, th.Panel)
-	rows = append(rows, m.padded(line))
+	rows = append(rows, m.padded(line), th.Separator.SGR()+strings.Repeat("─", inner)+view.Reset)
 	var footer []string
 	if p.more > 0 {
 		footer = append(footer, itoa(p.more)+" more…")
@@ -316,8 +317,8 @@ func (m *Model) renderPicker(lines []string, top, height int) (int, int) {
 	if p.footer != nil {
 		footer = append(footer, p.footer())
 	}
-	// Border, title, input, footer, padding, border.
-	listH := max(1, min(height, height*2/3+3)-5-len(footer))
+	// Border, title, input, line, footer, padding, border.
+	listH := max(1, min(height, height*2/3+3)-6-len(footer))
 	for _, l := range p.list.Render(cw, listH, th) {
 		rows = append(rows, m.padded(l))
 	}
@@ -325,7 +326,7 @@ func (m *Model) renderPicker(lines []string, top, height int) (int, int) {
 		rows = append(rows, m.padded(th.PanelDim.SGR()+view.Fit(f, cw)+view.Reset))
 	}
 	rows = m.frame(rows, inner)
-	p.box = pickerBox{x: x, y: y, w: w, h: len(rows), listY: y + 3, listH: listH}
+	p.box = pickerBox{x: x, y: y, w: w, h: len(rows), listY: y + 4, listH: listH}
 	m.drawPopup(lines, rows, x, y, w)
 	return x + 2 + cx, y + 2
 }
@@ -348,7 +349,7 @@ func (m *Model) renderPrompt(lines []string, top, cursorY int) (int, int) {
 			title, answers = strings.TrimSpace(title[:i]), title[i:]
 		}
 	}
-	rows := []string{th.PanelSel.SGR() + view.Fit(" "+title, inner) + view.Reset}
+	rows := []string{th.PanelHead.SGR() + view.Fit(" "+title, inner) + view.Reset}
 	cx := 0
 	if p.noInput {
 		rows = append(rows, text(th.Panel, ""), text(th.PanelHit, answers))

@@ -3,6 +3,7 @@ package view
 import (
 	"strings"
 
+	"github.com/charmbracelet/x/ansi"
 	"github.com/mattn/go-runewidth"
 )
 
@@ -91,4 +92,13 @@ func FitLeft(s string, w int) string {
 		r = r[1:]
 	}
 	return Fit("…"+string(r), w)
+}
+
+// FitANSI cuts a string with escape sequences to w cells, or fills it up
+// to w cells in style pad.
+func FitANSI(s string, w int, pad Style) string {
+	if ansi.StringWidthWc(s) > w {
+		return ansi.TruncateWc(s, w, "")
+	}
+	return s + pad.SGR() + strings.Repeat(" ", w-ansi.StringWidthWc(s))
 }

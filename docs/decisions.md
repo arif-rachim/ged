@@ -255,9 +255,25 @@ All of these were run by the integration tests in this environment.
   folder. ShellCheck is installed with the Bash server and started once then,
   because it downloads its program on first use.
 
+## Look
+
+- The default theme copies WebStorm's dark theme (new UI): its editor,
+  panel, selection and syntax colours, given as 24-bit colours
+  (`view.RGB`). Bubble Tea lowers them to 256 or 16 colours on terminals
+  that cannot show more, so no second palette is kept for them.
+- The terminal's own default colours are set to the editor's (`View`'s
+  background and foreground colours), and `-1` in a style means those
+  colours, so cells ged never paints still match. `view.Reset` returns to
+  them rather than to the terminal's colours.
+- File icons are two coloured letters ("TS", "{}", "<>"), not Nerd Font
+  glyphs: they show in any font.
+- The project tree sits beside the tab bar, as in WebStorm, rather than
+  below it. Tabs end in a close button; an unsaved file shows a dot there.
+- `theme = "classic"` keeps ged's first look, in the 256-colour palette.
+
 ## Project tree
 
-- A left side panel (Alt+1, like WebStorm) spans from the tab bar to the
+- A left side panel (Alt+1, like WebStorm) spans from the menu bar to the
   status bar; the editor, banner and bottom panel shrink to the remaining width.
   Width is a quarter of the screen, between 24 and 40 cells.
 - Folders are read lazily with `walk.ReadDir`, which applies the same

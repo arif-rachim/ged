@@ -514,7 +514,7 @@ func (m *Model) showDiagnostics() {
 	var items []ui.Item
 	for _, dg := range ds {
 		badge := map[int]string{1: "E", 2: "W", 3: "I", 4: "H"}[dg.severity]
-		items = append(items, ui.Item{Badge: badge, Label: itoa(dg.line+1) + ": " + strings.ReplaceAll(dg.message, "\n", " "), Detail: dg.source,
+		items = append(items, ui.Item{Badge: badge, BadgeFG: m.severityColor(dg.severity), Label: itoa(dg.line+1) + ": " + strings.ReplaceAll(dg.message, "\n", " "), Detail: dg.source,
 			Data: resultTarget{abs: d.Abs, line: dg.line}})
 	}
 	m.showResults("Problems: "+d.Name(), plural(len(ds), "problem"), items)
