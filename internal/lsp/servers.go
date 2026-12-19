@@ -39,6 +39,74 @@ type Spec struct {
 	// Warm are helpers installed with the server that are run once with
 	// --version after installing.
 	Warm []string
+	// SettingsFor adds settings that depend on the server's root folder
+	// (the Python interpreter of the project). Settings win over them.
+	SettingsFor func(root string) map[string]any
+	// Also are the LSP language IDs a Secondary server serves next to
+	// their own server; RootFor picks its root for a file, "" for none.
+	Also    []string
+	RootFor func(file, projectRoot string, ignoreDirs []string) string
+	// InitOptionsFor replaces InitOptions when it returns something: options
+	// that depend on the root and the program found (where TypeScript's
+	// tsserver is).
+	InitOptionsFor func(root string, cmd []string) any
+	// CanRun reports whether the program found will work; a Secondary
+	// server that will not is left out quietly.
+	CanRun func(root string, cmd []string) bool
+	// OnlyActions makes a Secondary server one that only offers code
+	// actions of these kinds (prefixes such as "refactor"): ged ignores its
+	// problems, completions and everything else.
+	OnlyActions []string
+}
+
+// InitOptionsAt are the initialization options for a server started as cmd.
+func (s *Spec) InitOptionsAt(root string, cmd []string) any {
+	if s.InitOptionsFor != nil {
+		if o := s.InitOptionsFor(root, cmd); o != nil {
+			return o
+		}
+	}
+	return s.InitOptions
+}
+
+// SettingsAt are the settings for a server started in root.
+func (s *Spec) SettingsAt(root string) map[string]any {
+	if s.SettingsFor == nil {
+		return s.Settings
+	}
+	return MergeSettings(s.SettingsFor(root), s.Settings)
+}
+
+// Serves reports whether a Secondary server is for the LSP language ID.
+func (s *Spec) Serves(lspID string) bool {
+	for _, id := range s.Also {
+		if id == lspID {
+			return true
+		}
+	}
+	return false
+}
+
+// MergeSettings returns base with over laid on top: nested maps are merged,
+// anything else in over replaces base.
+func MergeSettings(base, over map[string]any) map[string]any {
+	if len(base) == 0 {
+		return over
+	}
+	out := map[string]any{}
+	for k, v := range base {
+		out[k] = v
+	}
+	for k, v := range over {
+		bm, ok1 := out[k].(map[string]any)
+		om, ok2 := v.(map[string]any)
+		if ok1 && ok2 {
+			out[k] = MergeSettings(bm, om)
+		} else {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // Installed is called when ged has installed or updated the server.
@@ -57,9 +125,6 @@ func (s *Spec) InstalledBin(name string) string {
 	}
 	return ""
 }
-
-// TailwindLangs are the language IDs Tailwind serves.
-var TailwindLangs = map[string]bool{"html": true, "javascriptreact": true, "typescriptreact": true, "javascript": true, "typescript": true, "css": true, "scss": true}
 
 // Specs merges config overrides into the built-in servers (see
 // internal/langs), keyed by name.

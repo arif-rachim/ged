@@ -143,6 +143,10 @@ func (m *Model) onInstalled(msg installedMsg) {
 		return
 	}
 	m.lsp.mgr.Forget(msg.name)
+	// A secondary server left out before may join now.
+	m.lsp.twMu.Lock()
+	clear(m.lsp.twRoots)
+	m.lsp.twMu.Unlock()
 	for _, d := range m.docs {
 		m.lspDidOpen(d)
 	}

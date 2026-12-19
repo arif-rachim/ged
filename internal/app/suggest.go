@@ -10,6 +10,7 @@ import (
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/fixes"
 	"github.com/arif-rachim/ged/internal/langs/javascript"
+	"github.com/arif-rachim/ged/internal/langs/python"
 	"github.com/arif-rachim/ged/internal/lsp"
 	"github.com/arif-rachim/ged/internal/view"
 )
@@ -201,6 +202,8 @@ func imported(it lsp.CompletionItem) bool {
 // runFix carries out one of ged's own repairs.
 func (m *Model) runFix(d *Document, f ownFix) {
 	switch {
+	case f.Install != "" && f.Python:
+		m.startTask(python.InstallTask(m.projectView(), m.fileDir(), f.Install))
 	case f.Install != "":
 		m.installPackage(f.Install, f.Dev)
 	case f.imp != nil:
