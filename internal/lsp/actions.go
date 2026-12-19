@@ -76,6 +76,23 @@ func (c *Client) CodeActions(ctx context.Context, uri string, r Range, diags []j
 	return DecodeCodeActions(raw), err
 }
 
+// SourceActions asks for the actions of a kind ("source.organizeImports")
+// for the whole file.
+func (c *Client) SourceActions(ctx context.Context, uri string, r Range, kind string) ([]CodeAction, error) {
+	var raw json.RawMessage
+	err := c.conn.Call(ctx, "textDocument/codeAction", map[string]any{
+		"textDocument": map[string]any{"uri": uri}, "range": r,
+		"context": map[string]any{"diagnostics": []json.RawMessage{}, "only": []string{kind}, "triggerKind": 1},
+	}, &raw)
+	var out []CodeAction
+	for _, a := range DecodeCodeActions(raw) {
+		if a.Kind == kind || strings.HasPrefix(a.Kind, kind+".") {
+			out = append(out, a)
+		}
+	}
+	return out, err
+}
+
 // ResolveCodeAction fetches the edit of an action that came without one.
 func (c *Client) ResolveCodeAction(ctx context.Context, a CodeAction) (CodeAction, error) {
 	var p struct {

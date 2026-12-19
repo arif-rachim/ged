@@ -83,7 +83,7 @@ func (m *Manager) start(k serverKey, spec *Spec, cmd []string) {
 	defer cancel()
 	c, err := Start(ctx, StartOptions{
 		Name: spec.Name, Command: cmd, Root: k.root, InitOptions: spec.InitOptions,
-		Settings: spec.Settings, Notify: m.Notify, ApplyEdit: m.ApplyEdit, Stderr: m.Stderr,
+		Settings: spec.SettingsAt(k.root), Notify: m.Notify, ApplyEdit: m.ApplyEdit, Stderr: m.Stderr,
 	})
 	m.mu.Lock()
 	delete(m.starting, k)

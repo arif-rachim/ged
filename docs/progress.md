@@ -253,6 +253,39 @@ features each have one place.
   family, every `Server` defined, template lookup order, format hints);
   the real-server tests moved to `internal/langs/servers_test.go`.
 
+## Python like PyCharm, first batch (after the language packages)
+
+Asked for by Arif ("Python should feel like PyCharm"). From the PyCharm
+audit, priority 1:
+
+- Interpreter: `python.Env` finds `.venv`/`venv` up to the project root,
+  then `$VIRTUAL_ENV`, then `$CONDA_PREFIX`. The server gets it as
+  `python.pythonPath` through the new `Spec.SettingsFor` hook (pyright did
+  not find a `.venv` at all; basedpyright only in the root).
+- basedpyright gets `typeCheckingMode = "standard"` unless the project has
+  `pyrightconfig.json` or `[tool.basedpyright]`/`[tool.pyright]`: its
+  default flags every unused call result.
+- Run: `python file.py` (working folder = the file's folder) for the
+  `__main__` block and for any non-test file; `Ctrl+Shift+F10` runs the
+  file when nothing at the cursor runs; `manage.py runserver`; unittest
+  (`python -m unittest tests.test_x.TestY.test_z`) when neither the
+  environment nor the project config has pytest.
+- Ruff: `ruff server` is a second server for Python files (when `ruff` is
+  on PATH). Secondary servers are now generic (`Spec.Also`,
+  `Spec.RootFor`); Tailwind uses the same hooks.
+- Optimize imports (`Ctrl+Alt+O`, Code menu): the servers'
+  `source.organizeImports` action, Ruff first. Works for TS and Go too.
+- Tests: `internal/langs/python/python_test.go` (venv/env lookup, server
+  settings, scripts, unittest/pytest choice, Django, Ruff root);
+  `internal/app/python_test.go` with real servers (a package only in the
+  activated environment resolves and standard mode is on; Ruff sorts
+  imports on Ctrl+Alt+O).
+
+Not yet (see the audit): debugger, Python console, test results tree,
+docstring stubs, override/implement methods, refactorings beyond the
+server's, go to test, installing a missing package, poetry environments
+outside the project.
+
 ## Not done yet (notes)
 
 - Piece table (Phase 5): not started; rune-slice lines are still fast

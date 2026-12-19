@@ -43,21 +43,22 @@ type lspState struct {
 	full    map[*Document]bool
 	flushQ  bool
 	// diags: absolute path -> server name -> diagnostics
-	diags    map[string]map[string][]diagLine
-	failures map[string]string // server name -> message
-	progress string
-	hinted   map[string]bool
-	twRoots  map[string]string // dir -> tailwind root ("" = none)
-	hover    []string
-	comp     *completion
-	compSeq  int
-	twMu     sync.Mutex
-	install  installState
-	sig      *signature
-	sigSeq   int
-	gen      int // changes sent to servers so far
-	pulled   pullKey
-	pullSeq  int
+	diags     map[string]map[string][]diagLine
+	failures  map[string]string // server name -> message
+	progress  string
+	hinted    map[string]bool
+	twRoots   map[string]string // server + dir -> secondary server root ("" = none)
+	secondary []string          // names of the secondary servers, sorted
+	hover     []string
+	comp      *completion
+	compSeq   int
+	twMu      sync.Mutex
+	install   installState
+	sig       *signature
+	sigSeq    int
+	gen       int // changes sent to servers so far
+	pulled    pullKey
+	pullSeq   int
 }
 
 type lspReadyMsg struct{ c *lsp.Client }
@@ -113,25 +114,44 @@ func (m *Model) attachments(d *Document) []attachment {
 	if s := m.lsp.specs[d.Lang.Server]; s != nil && d.Lang.Server != "" {
 		out = append(out, attachment{name: s.Name, root: s.FindRoot(d.Abs, m.root), primary: true})
 	}
-	if tw := m.lsp.specs["tailwind"]; tw != nil && lsp.TailwindLangs[d.Lang.LSPID] {
-		if root := m.tailwindRoot(d.Abs); root != "" {
-			out = append(out, attachment{name: "tailwind", root: root})
+	for _, name := range m.secondaryNames() {
+		if s := m.lsp.specs[name]; s.Serves(d.Lang.LSPID) && s.RootFor != nil {
+			if root := m.secondaryRoot(s, d.Abs); root != "" {
+				out = append(out, attachment{name: name, root: root})
+			}
 		}
 	}
 	return out
 }
 
-func (m *Model) tailwindRoot(abs string) string {
-	dir := filepath.Dir(abs)
+// secondaryNames are the servers that join a file's own (Tailwind, Ruff),
+// sorted.
+func (m *Model) secondaryNames() []string {
+	if m.lsp.secondary == nil {
+		m.lsp.secondary = []string{}
+		for name, s := range m.lsp.specs {
+			if s.Secondary {
+				m.lsp.secondary = append(m.lsp.secondary, name)
+			}
+		}
+		sort.Strings(m.lsp.secondary)
+	}
+	return m.lsp.secondary
+}
+
+// secondaryRoot is the root of a secondary server for a file, remembered
+// per folder: finding a Tailwind root can walk the project.
+func (m *Model) secondaryRoot(s *lsp.Spec, abs string) string {
+	key := s.Name + "\x00" + filepath.Dir(abs)
 	m.lsp.twMu.Lock()
-	r, ok := m.lsp.twRoots[dir]
+	r, ok := m.lsp.twRoots[key]
 	m.lsp.twMu.Unlock()
 	if ok {
 		return r
 	}
-	r = lsp.TailwindRoot(abs, m.root, m.cfg.IgnoreDirs)
+	r = s.RootFor(abs, m.root, m.cfg.IgnoreDirs)
 	m.lsp.twMu.Lock()
-	m.lsp.twRoots[dir] = r
+	m.lsp.twRoots[key] = r
 	m.lsp.twMu.Unlock()
 	return r
 }
@@ -341,6 +361,8 @@ func (m *Model) handleLSPMsg(msg tea.Msg) {
 		m.onPull(msg)
 	case lspActionsMsg:
 		m.onActions(msg)
+	case sourceActionMsg:
+		m.onSourceAction(msg)
 	case lspEditMsg:
 		m.onEdit(msg)
 	case lspSignatureMsg:

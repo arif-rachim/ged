@@ -99,6 +99,7 @@ var DefaultBindings = [][2]string{
 	{"alt+p", "parameter-info"},
 	{"ctrl+alt+l", "reformat"},
 	{"alt+l", "reformat"},
+	{"ctrl+alt+o", "optimize-imports"},
 	{"alt+f7", "find-usages"},
 	{"ctrl+alt+u", "find-usages"},
 	{"ctrl+alt+h", "show-callers"},

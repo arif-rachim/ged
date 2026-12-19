@@ -137,6 +137,7 @@ func (m *Model) registerCommands() {
 	r.Register("show-actions", "Fix or refactor (show actions)", do(m.showActions))
 	r.Register("parameter-info", "Parameter info", do(m.showSignature))
 	r.Register("reformat", "Reformat code", do(m.reformat))
+	r.Register("optimize-imports", "Optimize imports", do(m.optimizeImports))
 	r.Register("fix-eslint", "Fix with ESLint", do(m.fixWithEslint))
 	r.Register("find-usages", "Find usages", do(m.findUsages))
 	r.Register("show-callers", "Call hierarchy (who calls this)", do(m.showCallers))

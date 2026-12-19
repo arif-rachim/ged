@@ -109,7 +109,7 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Split editor, go to the other side / close the split | `Alt+\` / `Alt+Shift+\` | |
 | Fold / unfold block | `Alt+-` / `Alt+=` | click the arrow left of the line number |
 | Run a package.json script, program or tests / run the last one again | `Alt+X` / `Shift+F10` | click ▶ beside a test or script |
-| Run the test at the cursor / stop | `Alt+Shift+X` / `Ctrl+F2` | `Ctrl+Shift+F10` |
+| Run the test or script at the cursor, else the whole file / stop | `Alt+Shift+X` / `Ctrl+F2` | `Ctrl+Shift+F10` |
 | Move line up / down | `Alt+Shift+Up` / Down | |
 | Extend / shrink selection (word, argument, call, block...) | `Alt+Up` / `Alt+Down` | |
 | Add a cursor at the next occurrence / remove the last | `Alt+J` / `Alt+Shift+J` | `Ctrl+Alt+Shift+J`: all |
@@ -121,6 +121,7 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Parameter info (opens by itself after `(`) | `Alt+P` | |
 | Go to implementation / type definition | `Ctrl+Alt+B` / `Ctrl+Shift+B` | `Alt+I` / `Alt+T` |
 | Reformat file or selection | `Ctrl+Alt+L` | `Alt+L` |
+| Optimize imports (sort, drop unused) | `Ctrl+Alt+O` | |
 | Rename symbol (whole project, via the language server) | `Shift+F6` | `F2` |
 | Hover | `Ctrl+K` | |
 | Autocomplete (opens by itself while typing; `Tab` or `Enter` accepts, `↑`/`↓` choose, `Esc` closes) | `Ctrl+Space` | |
@@ -163,6 +164,7 @@ ged talks to standard language servers over LSP. Run `ged --check-servers` to se
 | `rg` (ripgrep) | Find in files (a built-in search is used without it) | `apt install ripgrep` / `brew install ripgrep` |
 | `tsgo` (or `typescript-language-server`, `vtsls`) | JS/JSX/TS/TSX | `npm i -g @typescript/native-preview` |
 | `basedpyright-langserver` (or `ty`, `pyright-langserver`) | Python | `pip install basedpyright` |
+| `ruff` | Python lint rules and Optimize imports (also Reformat) | `pip install ruff` |
 | `vscode-json-language-server` | JSON | `npm i -g vscode-langservers-extracted` |
 | `yaml-language-server` | YAML (+ SchemaStore schemas) | `npm i -g yaml-language-server` |
 | `gopls` | Go | `go install golang.org/x/tools/gopls@latest` |
@@ -180,6 +182,7 @@ ged offers to install a missing server when you open a file that needs it, and *
 - **Autocomplete** also adds the import of a suggestion from another file or package. Without a server it suggests names from the open files.
 - **Reformat** uses the project's own Prettier when `node_modules` has it, ruff or black for Python and shfmt for Bash, else the language server.
 - **Call hierarchy** (who calls this function, who calls them...) needs a server.
+- **Python** uses the project's interpreter: a `.venv` or `venv` folder, else the activated `$VIRTUAL_ENV` or conda environment. The language server is told about it (so installed packages resolve), and running uses it: `python file.py` in the file's folder (▶ beside `if __name__ == "__main__":`), pytest, or `python -m unittest` when the project has no pytest, and `manage.py runserver` in Django projects. basedpyright runs in its `standard` mode unless the project configures it (`pyrightconfig.json` or `[tool.basedpyright]`). When `ruff` is installed its server adds its lint rules next to the type checker.
 
 ## Mouse
 
