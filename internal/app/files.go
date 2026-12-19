@@ -100,6 +100,7 @@ func (m *Model) onBufferChange(d *Document, c buffer.Change) {
 	d.caretState.shift(c)
 	d.snippet.shift(c)
 	d.folds.shift(c)
+	d.insight.shift(c)
 	m.shiftPane(d, c)
 	m.shiftBookmarks(d, c)
 	m.lspOnChange(d, c)

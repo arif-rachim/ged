@@ -158,6 +158,13 @@ func (m *Model) mouseWheel(mo tea.Mouse) {
 		dx, dy = dy, 0
 	}
 	m.pop = nil
+	if m.peek != nil {
+		if m.peek.box.has(mo) {
+			m.peek.scroll(dy)
+			return
+		}
+		m.peek = nil
+	}
 	if m.menu.open {
 		return
 	}
@@ -215,6 +222,9 @@ func (m *Model) countClick(mo tea.Mouse) int {
 func (m *Model) mouseClick(mo tea.Mouse) {
 	n := m.countClick(mo)
 	m.pop = nil
+	if m.peekClick(mo) {
+		return
+	}
 	if p := m.picker; p != nil {
 		m.pickerClick(p, mo)
 		return
@@ -340,10 +350,10 @@ func (m *Model) posAt(x, row int) (p buffer.Pos, inGutter bool) {
 	}
 	vc := max(0, x-gw) + d.View.Left
 	text := b.Line(line)
-	col := view.RuneColAt(text, vc, d.Indent.TabWidth)
+	col := d.colAt(line, vc)
 	// Clicking on the right half of a character puts the cursor after it.
 	if col < len(text) {
-		start := view.VisualCol(text, col, d.Indent.TabWidth)
+		start := d.visualCol(line, col)
 		w := view.RuneWidth(text[col], start, d.Indent.TabWidth)
 		if w > 1 && vc-start >= (w+1)/2 && text[col] != '\t' {
 			col++
@@ -393,12 +403,12 @@ func (m *Model) editorClick(mo tea.Mouse, row, n int) {
 		m.toggleFold(p.Line)
 		return
 	}
-	if d.folds.has(p.Line) && mo.X > m.gutterWidth(d)+view.VisualCol(b.Line(p.Line), b.LineLen(p.Line), d.Indent.TabWidth)-d.View.Left {
+	if d.folds.has(p.Line) && mo.X > m.gutterWidth(d)+d.lineWidth(p.Line)-d.View.Left {
 		m.mouse.dragging = false
 		m.unfoldLine(p.Line) // the dots
 		return
 	}
-	if m.notes(d)[p.Line] != "" && mo.X > m.gutterWidth(d)+view.VisualCol(b.Line(p.Line), b.LineLen(p.Line), d.Indent.TabWidth)-d.View.Left+1 {
+	if m.notes(d)[p.Line] != "" && mo.X > m.gutterWidth(d)+d.lineWidth(p.Line)-d.View.Left+1 {
 		ms.dragging = false
 		m.runCommand("show-actions")
 		return

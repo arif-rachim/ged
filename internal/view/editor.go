@@ -16,6 +16,8 @@ type Mark struct {
 	Underline  bool
 	Curly      bool // a wavy underline
 	UL         int  // underline colour, 0 for the text's
+	Unused     bool // paler: code nothing uses
+	Strike     bool // deprecated
 }
 
 // GutterMark is a one-character marker in the gutter (diagnostics).
@@ -36,6 +38,10 @@ type Frame struct {
 	Folded func(line int) bool
 	// Notes are shown behind the text of lines.
 	Notes map[int]string
+	// Inlays are texts inside lines that are not in the file.
+	Inlays func(line int) []Inlay
+	// Guides returns the columns of a line's indent guides.
+	Guides func(line int) []int
 	// Passive frames have no cursor and selection.
 	Passive  bool
 	Width    int // total width including gutter
@@ -179,6 +185,14 @@ func Render(f Frame) []string {
 				bs, be = s, e
 			}
 		}
+		var inlays []Inlay
+		if f.Inlays != nil {
+			inlays = f.Inlays(ln)
+		}
+		var guides []int
+		if f.Guides != nil {
+			guides = f.Guides(ln)
+		}
 		// Behind the text: dots for hidden lines, or a note.
 		lw, tail, ts := tw, "", th.FoldTail
 		if f.Folded != nil && f.Folded(ln) {
@@ -187,7 +201,7 @@ func Render(f Frame) []string {
 			tail, ts = " "+n+" ", th.Note
 		}
 		if tail != "" {
-			used := max(1, VisualCol(f.Buf.Line(ln), f.Buf.LineLen(ln), f.TabWidth)-f.Left+1)
+			used := max(1, LineWidthIn(f.Buf.Line(ln), f.TabWidth, inlays)-f.Left+1)
 			if f.Notes[ln] != "" {
 				used++
 				// Never over the text; cut off when there is little room.
@@ -203,7 +217,10 @@ func Render(f Frame) []string {
 				tail = ""
 			}
 		}
-		renderLine(&sb, f.Buf.Line(ln), ln, f.Left, lw, f.TabWidth, spans, f.lineMarks(ln, th), f.Carets[ln], hasSel, sel, bs, be, bg, th)
+		renderLine(&sb, lineView{
+			line: f.Buf.Line(ln), ln: ln, left: f.Left, width: lw, tabW: f.TabWidth, spans: spans, marks: f.lineMarks(ln, th),
+			carets: f.Carets[ln], hasSel: hasSel, sel: sel, bs: bs, be: be, bg: bg, inlays: inlays, guides: guides,
+		}, th)
 		if tail != "" {
 			sb.WriteString(Reset + ts.SGR() + tail + Reset + Style{FG: -1, BG: bg}.SGR())
 			sb.WriteString(strings.Repeat(" ", max(0, tw-lw-StringWidth(tail))))
@@ -233,7 +250,26 @@ func (f *Frame) lineMarks(ln int, th *Theme) []Mark {
 	return marks
 }
 
-func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spans []highlight.Span, marks []Mark, carets []int, hasSel bool, sel buffer.Range, bs, be, bg int, th *Theme) {
+// lineView is what renderLine needs to know about a line.
+type lineView struct {
+	line            []rune
+	ln, left, width int
+	tabW            int
+	spans           []highlight.Span
+	marks           []Mark
+	carets          []int
+	hasSel          bool
+	sel             buffer.Range
+	bs, be          int // column selection
+	bg              int
+	inlays          []Inlay
+	guides          []int
+}
+
+func renderLine(sb *strings.Builder, lv lineView, th *Theme) {
+	line, ln, left, width, tabW := lv.line, lv.ln, lv.left, lv.width, lv.tabW
+	spans, marks, carets, hasSel, sel := lv.spans, lv.marks, lv.carets, lv.hasSel, lv.sel
+	bs, be, bg := lv.bs, lv.be, lv.bg
 	vc := 0  // visual column within the line
 	out := 0 // cells written
 	si := 0
@@ -248,7 +284,33 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		sb.WriteString(s)
 		out += w
 	}
+	skip := 0 // characters before this one are replaced by an inlay
+	inlay := func(i int) {
+		for _, n := range lv.inlays {
+			if n.Col != i || i < skip {
+				continue
+			}
+			skip = max(skip, n.End)
+			st := n.Style
+			if st.BG < 0 {
+				st.BG = bg
+			}
+			for _, r := range n.Text {
+				w := RuneWidth(r, vc, tabW)
+				if vc >= left && out+w <= width {
+					emit(st, string(r), w)
+				}
+				vc += w
+			}
+		}
+	}
 	for i, r := range line {
+		if out >= width {
+			break
+		}
+		if inlay(i); i < skip {
+			continue
+		}
 		if out >= width {
 			break
 		}
@@ -275,6 +337,10 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 				if m.UL > 0 {
 					st.UL = m.UL
 				}
+				if m.Unused {
+					st.FG = th.Unused
+				}
+				st.Strike = st.Strike || m.Strike
 			}
 		}
 		if hasSel && inSel(sel, ln, i) {
@@ -301,6 +367,15 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		case rw == 0:
 			glyph = ""
 		}
+		if (r == ' ' || r == '\t') && vc >= left && slices.Contains(lv.guides, vc) {
+			if st.FG = th.Guide; st.Reverse {
+				st.FG = -1
+			} else if r == '\t' {
+				glyph = "│" + glyph[1:]
+			} else {
+				glyph = "│"
+			}
+		}
 		if vc < left { // wide char cut by the left edge
 			glyph = strings.Repeat(" ", vc+rw-left)
 			rw = vc + rw - left
@@ -311,6 +386,9 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		}
 		vc += RuneWidth(r, vc, tabW)
 		emit(st, glyph, rw)
+	}
+	if out < width {
+		inlay(len(line))
 	}
 	if out < width && vc >= left && ((bs == len(line) && bs == be) || slices.Contains(carets, len(line))) { // caret at the line end
 		st := th.Text
@@ -329,7 +407,14 @@ func renderLine(sb *strings.Builder, line []rune, ln, left, width, tabW int, spa
 		if bg >= 0 {
 			sb.WriteString(Style{FG: -1, BG: bg}.SGR())
 		}
-		sb.WriteString(strings.Repeat(" ", width-out))
+		for ; out < width; out++ {
+			// Guides go on through lines with less white space.
+			if c := left + out; len(line) == 0 && slices.Contains(lv.guides, c) {
+				sb.WriteString(Style{FG: th.Guide, BG: bg}.SGR() + "│" + Style{FG: -1, BG: bg}.SGR())
+				continue
+			}
+			sb.WriteByte(' ')
+		}
 	}
 }
 

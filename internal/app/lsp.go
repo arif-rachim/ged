@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -32,6 +33,8 @@ type diagLine struct {
 	message  string
 	rng      lsp.Range
 	raw      json.RawMessage
+	// unused code is shown paler, deprecated names struck out.
+	unused, deprecated bool
 }
 
 type lspState struct {
@@ -372,7 +375,8 @@ func (m *Model) setDiags(path, server string, diags []lsp.Diagnostic) {
 		if sev == 0 {
 			sev = lsp.SevError
 		}
-		list = append(list, diagLine{line: dg.Range.Start.Line, severity: sev, source: src, message: dg.Message, rng: dg.Range, raw: dg.Raw})
+		list = append(list, diagLine{line: dg.Range.Start.Line, severity: sev, source: src, message: dg.Message, rng: dg.Range, raw: dg.Raw,
+			unused: slices.Contains(dg.Tags, lsp.TagUnnecessary), deprecated: slices.Contains(dg.Tags, lsp.TagDeprecated)})
 	}
 	if m.lsp.diags[path] == nil {
 		m.lsp.diags[path] = map[string][]diagLine{}
@@ -389,7 +393,7 @@ func (m *Model) onNotification(n lsp.Notification) {
 		}
 		path := lsp.URIToPath(p.URI)
 		m.setDiags(path, n.Client.Name, p.Diagnostics)
-	case "workspace/diagnostic/refresh":
+	case "workspace/diagnostic/refresh", "workspace/inlayHint/refresh", "workspace/semanticTokens/refresh":
 		m.lsp.gen++
 	case "window/showMessage":
 		var p struct {
@@ -476,6 +480,9 @@ func (m *Model) gutterFor(d *Document) map[int]view.GutterMark {
 		}
 	}
 	for _, dg := range ds {
+		if dg.severity > lsp.SevWarning && (dg.unused || dg.deprecated) {
+			continue // the text itself shows it
+		}
 		if g, ok := out[dg.line]; ok && g.Char == '●' {
 			continue // an error already marks the line
 		}
@@ -693,6 +700,12 @@ func (m *Model) onLocations(msg lspLocationsMsg) {
 		default:
 			m.pickTargets("Definitions of "+msg.word, targets, cache)
 		}
+	case "quick definition":
+		if len(targets) == 0 {
+			m.setStatus("No definition found for " + msg.word)
+			return
+		}
+		m.openPeek(targets)
 	case "references":
 		m.serverUsages(msg.word, targets)
 	default:
