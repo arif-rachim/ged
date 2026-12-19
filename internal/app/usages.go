@@ -39,13 +39,7 @@ type usagesMsg struct {
 }
 
 // isCode reports languages with functions, variables and classes.
-func isCode(l *lang.Language) bool {
-	switch l {
-	case lang.JavaScript, lang.JSX, lang.TypeScript, lang.TSX, lang.Python, lang.Go, lang.Bash:
-		return true
-	}
-	return false
-}
+func isCode(l *lang.Language) bool { return l.Code }
 
 // symbolAt returns the name at p when it can be a function, variable, method
 // or class: not a keyword, number, or part of a string or comment.

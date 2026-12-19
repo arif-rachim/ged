@@ -414,6 +414,27 @@ All of these were run by the integration tests in this environment.
   YAML/JSON schemas from the web just stay unchecked offline (tested: the
   YAML server reports nothing, no error).
 
+## One package per language family
+
+- Everything special about a language lives in `internal/langs/<family>`:
+  `python`, `javascript` (JS/JSX/TS/TSX), `golang`, `bash` and `web`
+  (JSON, CSS, HTML, YAML, Markdown, Tailwind). Each fills in one
+  `kit.Support`: its language servers, live templates, formatter, and run
+  tasks (the test at the cursor, the tests of a file, the project's tasks).
+  A PyCharm-like feature goes in `python`, a WebStorm-like one in
+  `javascript`.
+- `internal/langs` lists the families (`All`) and is the only thing
+  `internal/app` asks; `internal/langs/kit` holds the types, so the family
+  packages do not import each other or the app.
+- `internal/lang` keeps detection and plain facts about a language (comment
+  token, indent defaults, whether `:` opens a block), because the buffer
+  and highlighter need them without the rest.
+- The server specs moved out of `internal/lsp` (it keeps the `Spec` type and
+  the client). The tests that start real servers moved with them to
+  `internal/langs/servers_test.go`.
+- Not moved yet: the quick fixes (`internal/fixes`) and the symbol scanners
+  (`internal/symbols`), which are organised by problem and by parser.
+
 ## Open questions
 
 - Piece table: not needed yet; a 10k-line file edits instantly with rune

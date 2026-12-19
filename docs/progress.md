@@ -236,6 +236,23 @@ both).
   - Ctrl+/ did nothing in terminals without the kitty protocol, which send
     it as Ctrl+_ (0x1f). `ctrl+_` is now bound to toggle-comment too.
 
+## Language code by family (added after the WebStorm look)
+
+Asked for by Arif, so PyCharm-like (Python) and WebStorm-like (JS/TS)
+features each have one place.
+
+- New `internal/langs/{python,javascript,golang,bash,web}` packages, each
+  with a `kit.Support`: language servers, templates, formatter, run tasks.
+  The app calls `internal/langs` instead of switching on languages in
+  `runner.go`, `format.go`, `snippet.go`, `install.go` and `lsp.go`.
+- Comment tokens, "has code" and "colon opens a block" are now fields of
+  `lang.Language` instead of switches in `edit.go` and `usages.go`.
+- No change in behaviour, except that `--check-servers` lists the servers
+  in family order (JS/TS, Go, Python, Bash, then the web languages).
+- Tests: `internal/langs/langs_test.go` (every language in at most one
+  family, every `Server` defined, template lookup order, format hints);
+  the real-server tests moved to `internal/langs/servers_test.go`.
+
 ## Not done yet (notes)
 
 - Piece table (Phase 5): not started; rune-slice lines are still fast

@@ -12,6 +12,7 @@ import (
 
 	"github.com/arif-rachim/ged/internal/bundle"
 	"github.com/arif-rachim/ged/internal/config"
+	"github.com/arif-rachim/ged/internal/langs"
 	"github.com/arif-rachim/ged/internal/lsp"
 	"github.com/arif-rachim/ged/internal/symbols"
 	"github.com/arif-rachim/ged/internal/ui"
@@ -24,18 +25,8 @@ const (
 	askGuard = 500 * time.Millisecond
 )
 
-// serverNames are the languages shown for each server.
-var serverNames = map[string]string{
-	"typescript": "JavaScript / TypeScript", "python": "Python", "json": "JSON", "css": "CSS", "html": "HTML", "yaml": "YAML",
-	"go": "Go", "bash": "Bash", "markdown": "Markdown", "tailwind": "Tailwind CSS",
-}
-
-func serverName(name string) string {
-	if n := serverNames[name]; n != "" {
-		return n
-	}
-	return name
-}
+// serverName is the languages shown for a server.
+func serverName(name string) string { return langs.Title(name) }
 
 type installState struct {
 	running map[string]bool

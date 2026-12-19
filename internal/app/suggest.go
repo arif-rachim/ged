@@ -9,6 +9,7 @@ import (
 
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/fixes"
+	"github.com/arif-rachim/ged/internal/langs/javascript"
 	"github.com/arif-rachim/ged/internal/lsp"
 	"github.com/arif-rachim/ged/internal/view"
 )
@@ -213,20 +214,12 @@ func (m *Model) runFix(d *Document, f ownFix) {
 }
 
 func (m *Model) installPackage(name string, dev bool) {
-	dir := m.nearest(m.fileDir(), "package.json")
-	if dir == "" {
+	t, ok := javascript.InstallTask(m.projectView(), m.fileDir(), name, dev)
+	if !ok {
 		m.setStatus("No package.json to add " + name + " to")
 		return
 	}
-	pm := m.packageManager(dir)
-	args := []string{pm, "add"}
-	if pm == "npm" {
-		args = []string{pm, "install"}
-	}
-	if dev {
-		args = append(args, "-D")
-	}
-	m.startTask(task{"install " + name, dir, append(args, name)})
+	m.startTask(t)
 }
 
 // ---- the hint behind the line -------------------------------------------------------
