@@ -126,6 +126,8 @@ type Theme struct {
 	Hint   Style // names and types shown inside a line
 	Unused int   // colour of code that is never used
 	Guide  int   // colour of the indent guides
+	// Rainbow are the colours of brackets by depth.
+	Rainbow []int
 
 	Note     Style // behind a line: how to repair it
 	FoldTail Style // the dots behind a folded line
@@ -243,6 +245,7 @@ var DefaultTheme = Theme{
 	Hint:        Style{FG: wsGray, BG: wsPanel},
 	Unused:      RGB(0x6F737A),
 	Guide:       RGB(0x313438),
+	Rainbow:     []int{RGB(0xE8BA36), RGB(0xC77DBB), RGB(0x54A857), RGB(0x359FF4), RGB(0x5F8C8A)},
 	TreeSelIdle: wsBorder,
 	Sticky:      wsCaretRow,
 	Note:        Style{FG: wsGray, BG: wsPanel},
@@ -307,6 +310,7 @@ var ClassicTheme = Theme{
 	Hint:        Style{FG: 244, BG: 236},
 	Unused:      242,
 	Guide:       237,
+	Rainbow:     []int{221, 176, 114, 75, 73},
 	Sticky:      236,
 	Note:        Style{FG: 222, BG: 236, Italic: true},
 	GitAdded:    Style{FG: 71, BG: -1},

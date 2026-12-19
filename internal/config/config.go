@@ -68,6 +68,21 @@ type Config struct {
 	SemanticColors bool `toml:"semantic_colors"`
 	// IndentGuides draws a thin line for every level of indentation.
 	IndentGuides bool `toml:"indent_guides"`
+	// UsageCounts shows how often functions and classes are used behind
+	// their first line, Breadcrumbs the blocks around the cursor below the
+	// editor.
+	UsageCounts bool `toml:"usage_counts"`
+	Breadcrumbs bool `toml:"breadcrumbs"`
+	// ColorPreview shows a sample of colours such as #ff8800,
+	// RainbowBrackets colours brackets by depth.
+	ColorPreview    bool `toml:"color_preview"`
+	RainbowBrackets bool `toml:"rainbow_brackets"`
+	// HoverDocs shows documentation when the mouse rests on a name.
+	HoverDocs bool `toml:"hover_docs"`
+	// SoftWrap continues long lines in the next row. Ruler is the column
+	// of the line at the right margin, 0 for none.
+	SoftWrap bool `toml:"soft_wrap"`
+	Ruler    int  `toml:"ruler"`
 	// Theme is "webstorm-dark" (the default) or "classic".
 	Theme string `toml:"theme"`
 	// InstallPrompt offers to install a missing language server.
@@ -90,9 +105,11 @@ func Default() *Config {
 		InlayHints:     true,
 		SemanticColors: true,
 		IndentGuides:   true,
-		IgnoreDirs:     append([]string(nil), DefaultIgnoreDirs...),
-		Keys:           map[string]string{},
-		Servers:        map[string]Server{},
+		UsageCounts:    true, Breadcrumbs: true, ColorPreview: true, RainbowBrackets: true, HoverDocs: true,
+		Ruler:      120,
+		IgnoreDirs: append([]string(nil), DefaultIgnoreDirs...),
+		Keys:       map[string]string{},
+		Servers:    map[string]Server{},
 	}
 }
 

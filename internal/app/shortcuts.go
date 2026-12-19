@@ -28,7 +28,7 @@ var shortcutSections = []shortcutSection{
 		"select-left", "select-right", "select-up", "select-down", "select-word-left", "select-word-right",
 		"select-home", "select-end", "select-page-up", "select-page-down", "select-doc-start", "select-doc-end",
 		"extend-selection", "shrink-selection", "select-next-occurrence", "unselect-occurrence", "select-all-occurrences",
-		"add-caret-above", "add-caret-below", "goto-bracket", "fold", "unfold", "fold-all", "unfold-all"}},
+		"add-caret-above", "add-caret-below", "goto-bracket", "fold", "unfold", "fold-all", "unfold-all", "toggle-soft-wrap"}},
 	{"Search", []string{"find", "replace", "next-result", "prev-result", "find-in-files", "replace-in-files",
 		"undo-replace-in-files", "goto-line"}},
 	{"Navigation", []string{"search-everywhere", "goto-file", "goto-class", "goto-symbol", "file-structure",

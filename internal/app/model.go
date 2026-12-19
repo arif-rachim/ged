@@ -122,6 +122,9 @@ type Model struct {
 	pop *problemPop
 	// peek is the quick definition popup.
 	peek *peekState
+
+	crumb crumbState
+	sized bool // the size of the window is known
 }
 
 // New creates the model and opens the requested files.
@@ -253,7 +256,14 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	var tickCmd tea.Cmd
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
+		first := !m.sized
+		m.sized = true
 		m.width, m.height = msg.Width, msg.Height
+		if first { // files were opened at a line without knowing the size
+			for _, d := range m.docs {
+				m.centerCursor(d)
+			}
+		}
 	case tea.KeyboardEnhancementsMsg:
 		m.kittyKnown = true
 		m.kitty = msg.SupportsKeyDisambiguation()
@@ -324,7 +334,20 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 	if m.peek != nil && m.peekKey(keymap.FromTea(k)) {
 		return
 	}
-	if len(m.lsp.hover) > 0 || m.pop != nil {
+	m.mouse.restSeq++ // typing: no popup for the mouse
+	if p := m.lsp.hover; p != nil && !p.mouse {
+		switch keymap.FromTea(k) {
+		case "pgdown":
+			if p.scroll(p.box.listH) {
+				return
+			}
+		case "pgup":
+			if p.scroll(-p.box.listH) {
+				return
+			}
+		}
+	}
+	if m.lsp.hover != nil || m.pop != nil {
 		m.lsp.hover = nil
 		m.pop = nil
 		if keymap.FromTea(k) == "esc" {
@@ -446,16 +469,20 @@ func (m *Model) afterUpdate() {
 		m.active = len(m.docs) - 1
 	}
 	m.afterTreeUpdate()
+	m.setWrap()
 	d := m.doc()
 	if fk := m.followNow(); fk != m.followed {
 		m.follow(d, fk.h, fk.w)
 		m.followed = m.followNow()
 	}
+	d.colors = m.cfg.ColorPreview
 	if o := m.split.other.doc; m.split.on && o != d {
+		o.colors = m.cfg.ColorPreview
 		m.scheduleHighlight(o)
 	}
 	m.scheduleHighlight(d)
 	m.updateInsight(d)
+	m.updateUseCounts(d)
 	m.updateOccurrences()
 	m.updatePull()
 	m.updateGit()
@@ -491,7 +518,7 @@ func (m *Model) panelHeight() int {
 }
 
 func (m *Model) editorHeight() int {
-	h := m.height - 2 - m.menuHeight() - m.bannerHeight() - m.panelHeight()
+	h := m.height - 2 - m.menuHeight() - m.bannerHeight() - m.crumbsHeight() - m.panelHeight()
 	if h < 1 {
 		h = 1
 	}
@@ -558,12 +585,15 @@ func (m *Model) render() ([]string, int, int) {
 	lines = append(lines, m.renderEditor(eh)...)
 	cx, cy := -1, -1
 	if (m.focus == focusEditor || m.panel == nil || !m.panel.focused) && !m.tree.focused {
-		vc := d.visualCol(d.Buf.Cursor.Line, d.Buf.Cursor.Col)
-		cx = m.editorX() - m.treeWidth() + m.gutterWidth(d) + vc - d.View.Left
-		cy = edTop + d.folds.row(d.Buf.Cursor.Line) - d.folds.row(d.View.Top)
-		if cy < edTop+len(m.sticky(d, d.View.Top, eh)) || cy >= edTop+eh {
+		at, col := d.cursorPlace(d.View.Wrap)
+		cx = m.editorX() - m.treeWidth() + m.gutterWidth(d) + col - d.View.Left
+		cy = edTop + d.distance(place{d.View.Top, d.View.Sub}, at, d.View.Wrap, eh)
+		if cy < edTop+len(m.sticky(d, d.View, eh)) || cy >= edTop+eh {
 			cx, cy = -1, -1
 		}
+	}
+	if m.crumbsHeight() > 0 {
+		lines = append(lines, m.renderCrumbs(mw))
 	}
 	if m.panel != nil {
 		ph := m.panelHeight()
@@ -735,15 +765,6 @@ func (m *Model) openAt(path string, line, col int, record bool) *Document {
 		m.centerCursor(d)
 	}
 	return d
-}
-
-func (m *Model) centerCursor(d *Document) {
-	h := m.editorHeight()
-	d.folds.reveal(d.Buf.Cursor.Line)
-	top := d.folds.row(d.Buf.Cursor.Line) - h/3
-	// Don't scroll past the end when the whole tail fits on screen.
-	top = min(top, d.folds.row(d.Buf.LineCount()-1)+1-h)
-	d.View.Top = d.folds.line(max(0, top))
 }
 
 // goToTab is switchTo for a tab the user chose: navigate back returns.

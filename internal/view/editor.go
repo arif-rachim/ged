@@ -16,6 +16,7 @@ type Mark struct {
 	Underline  bool
 	Curly      bool // a wavy underline
 	UL         int  // underline colour, 0 for the text's
+	FG         int  // text colour, 0 for the one it has
 	Unused     bool // paler: code nothing uses
 	Strike     bool // deprecated
 }
@@ -34,10 +35,17 @@ type Frame struct {
 	// first Sticky of them stay there while scrolling.
 	Rows   []int
 	Sticky int
+	// Parts are the visual columns that each row shows of its line, when
+	// long lines go on in the next row; To is -1 for the end of the line.
+	Parts []Part
+	// Ruler is the column of the line at the right margin, 0 for none.
+	Ruler int
 	// Folded reports lines that stand for the hidden ones after them.
 	Folded func(line int) bool
 	// Notes are shown behind the text of lines.
 	Notes map[int]string
+	// Quiet texts are shown there too, when there is no note.
+	Quiet func(line int) string
 	// Inlays are texts inside lines that are not in the file.
 	Inlays func(line int) []Inlay
 	// Guides returns the columns of a line's indent guides.
@@ -63,6 +71,9 @@ type Frame struct {
 	Theme  *Theme
 }
 
+// Part is a piece of a line, in visual columns.
+type Part struct{ From, To int }
+
 // GutterWidth returns the gutter width for a buffer with n lines: one
 // marker column, the line number and a space.
 func GutterWidth(n int) int {
@@ -76,6 +87,9 @@ func GutterWidth(n int) int {
 // Viewport is the scroll position of one buffer.
 type Viewport struct {
 	Top, Left int
+	// Wrap is the width at which lines go on in the next row, 0 when they
+	// do not; Sub is the row of line Top that is the first on the screen.
+	Wrap, Sub int
 }
 
 // Follow scrolls so (line, visualCol) is visible in a text area of size
@@ -128,12 +142,26 @@ func Render(f Frame) []string {
 		if f.Rows != nil {
 			ln = f.Rows[row]
 		}
+		part := Part{f.Left, -1}
+		if f.Parts != nil {
+			part = f.Parts[row]
+		}
+		goesOn := f.Parts != nil && part.From > 0 // the rest of a line
 		if f.SideWidth > 0 {
-			sb.WriteString(th.Gutter.SGR() + Fit(f.Side(ln), f.SideWidth) + Reset)
+			side := ""
+			if !goesOn {
+				side = f.Side(ln)
+			}
+			sb.WriteString(th.Gutter.SGR() + Fit(side, f.SideWidth) + Reset)
+		}
+		ruler := -1
+		if f.Ruler > 0 {
+			ruler = f.Ruler - f.Left
 		}
 		if ln >= f.Buf.LineCount() {
 			sb.WriteString(Reset)
-			sb.WriteString(strings.Repeat(" ", gw+tw))
+			sb.WriteString(strings.Repeat(" ", gw))
+			blank(&sb, 0, tw, ruler, -1, th)
 			out = append(out, sb.String())
 			continue
 		}
@@ -152,7 +180,7 @@ func Render(f Frame) []string {
 		gs.BG = bg
 		mark := " "
 		ms := gs
-		if gm, ok := f.Gutter[ln]; ok {
+		if gm, ok := f.Gutter[ln]; ok && !goesOn {
 			mark = string(gm.Char)
 			ms = gm.Style
 			if ms.BG < 0 {
@@ -163,6 +191,9 @@ func Render(f Frame) []string {
 		sb.WriteString(mark)
 		sb.WriteString(gs.SGR())
 		num := strconv.Itoa(ln + 1)
+		if goesOn {
+			num = ""
+		}
 		sb.WriteString(strings.Repeat(" ", gw-2-len(num)))
 		sb.WriteString(num)
 		if c, ok := f.Changes[ln]; ok {
@@ -194,15 +225,21 @@ func Render(f Frame) []string {
 			guides = f.Guides(ln)
 		}
 		// Behind the text: dots for hidden lines, or a note.
-		lw, tail, ts := tw, "", th.FoldTail
-		if f.Folded != nil && f.Folded(ln) {
+		lw, tail, ts, note := tw, "", th.FoldTail, false
+		if part.To >= 0 {
+			lw = max(1, min(tw, part.To-part.From))
+		} else if f.Folded != nil && f.Folded(ln) {
 			tail = "⋯ "
 		} else if n := f.Notes[ln]; n != "" {
-			tail, ts = " "+n+" ", th.Note
+			tail, ts, note = " "+n+" ", th.Note, true
+		} else if f.Quiet != nil && row >= f.Sticky {
+			if n := f.Quiet(ln); n != "" {
+				tail, ts, note = " "+n+" ", Style{FG: th.Unused, BG: bg}, true
+			}
 		}
 		if tail != "" {
-			used := max(1, LineWidthIn(f.Buf.Line(ln), f.TabWidth, inlays)-f.Left+1)
-			if f.Notes[ln] != "" {
+			used := max(1, LineWidthIn(f.Buf.Line(ln), f.TabWidth, inlays)-part.From+1)
+			if note {
 				used++
 				// Never over the text; cut off when there is little room.
 				if room := tw - used; room < 12 {
@@ -211,24 +248,39 @@ func Render(f Frame) []string {
 					tail = Fit(tail, room)
 				}
 			}
-			if w := StringWidth(tail); tail != "" && tw > 2*w || f.Notes[ln] != "" && tail != "" {
+			if w := StringWidth(tail); tail != "" && tw > 2*w || note && tail != "" {
 				lw = max(1, min(used, tw-w))
 			} else {
 				tail = ""
 			}
 		}
 		renderLine(&sb, lineView{
-			line: f.Buf.Line(ln), ln: ln, left: f.Left, width: lw, tabW: f.TabWidth, spans: spans, marks: f.lineMarks(ln, th),
+			line: f.Buf.Line(ln), ln: ln, left: part.From, width: lw, ruler: ruler, tabW: f.TabWidth, spans: spans, marks: f.lineMarks(ln, th),
 			carets: f.Carets[ln], hasSel: hasSel, sel: sel, bs: bs, be: be, bg: bg, inlays: inlays, guides: guides,
 		}, th)
 		if tail != "" {
-			sb.WriteString(Reset + ts.SGR() + tail + Reset + Style{FG: -1, BG: bg}.SGR())
-			sb.WriteString(strings.Repeat(" ", max(0, tw-lw-StringWidth(tail))))
+			sb.WriteString(Reset + ts.SGR() + tail)
+			lw += StringWidth(tail)
 		}
+		blank(&sb, lw, tw, ruler, bg, th)
 		sb.WriteString(Reset)
 		out = append(out, sb.String())
 	}
 	return out
+}
+
+// blank writes the empty cells from to to of a row, with the ruler.
+func blank(sb *strings.Builder, from, to, ruler, bg int, th *Theme) {
+	if from >= to {
+		return
+	}
+	st := Style{FG: -1, BG: bg}.SGR()
+	sb.WriteString(Reset + st)
+	if ruler >= from && ruler < to {
+		sb.WriteString(strings.Repeat(" ", ruler-from) + Style{FG: th.Guide, BG: bg}.SGR() + "│" + st)
+		from = ruler + 1
+	}
+	sb.WriteString(strings.Repeat(" ", to-from))
 }
 
 // lineMarks are the marks of a line with the extra selections on top.
@@ -254,6 +306,7 @@ func (f *Frame) lineMarks(ln int, th *Theme) []Mark {
 type lineView struct {
 	line            []rune
 	ln, left, width int
+	ruler           int // cell of the ruler, -1 for none
 	tabW            int
 	spans           []highlight.Span
 	marks           []Mark
@@ -337,6 +390,9 @@ func renderLine(sb *strings.Builder, lv lineView, th *Theme) {
 				if m.UL > 0 {
 					st.UL = m.UL
 				}
+				if m.FG > 0 {
+					st.FG = m.FG
+				}
 				if m.Unused {
 					st.FG = th.Unused
 				}
@@ -409,7 +465,7 @@ func renderLine(sb *strings.Builder, lv lineView, th *Theme) {
 		}
 		for ; out < width; out++ {
 			// Guides go on through lines with less white space.
-			if c := left + out; len(line) == 0 && slices.Contains(lv.guides, c) {
+			if c := left + out; len(line) == 0 && slices.Contains(lv.guides, c) || out == lv.ruler {
 				sb.WriteString(Style{FG: th.Guide, BG: bg}.SGR() + "│" + Style{FG: -1, BG: bg}.SGR())
 				continue
 			}

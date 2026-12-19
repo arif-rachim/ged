@@ -423,5 +423,8 @@ func overlayLine(bg string, popup string, x, w, total int) string {
 		left += strings.Repeat(" ", x-lw)
 	}
 	right := ansi.TruncateLeftWc(bg, x+w, "")
+	if ansi.StringWidthWc(right) > max(0, total-x-w) { // the edge cuts a wide character in half
+		right = " " + ansi.TruncateLeftWc(bg, x+w+1, "")
+	}
 	return left + view.Reset + popup + view.Reset + right
 }

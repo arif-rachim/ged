@@ -114,6 +114,7 @@ var DefaultBindings = [][2]string{
 	{"ctrl+k", "hover"},
 	{"ctrl+shift+i", "quick-definition"},
 	{"alt+q", "quick-definition"},
+	{"alt+z", "toggle-soft-wrap"},
 	{"ctrl+alt+z", "undo-replace-in-files"},
 	{"ctrl+shift+u", "toggle-case"},
 	{"alt+u", "toggle-case"},
