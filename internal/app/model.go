@@ -111,6 +111,12 @@ type Model struct {
 	// the view only snaps back to the cursor when this changes, so the
 	// mouse wheel can scroll away from it.
 	followed followKey
+	// savedTabs and savedActive are the tabs open when the project was
+	// last left; reopened when ged starts without files to open.
+	savedTabs   []savedTab
+	savedActive string
+	// nextRoot is the folder to open next as the project (Window).
+	nextRoot string
 }
 
 // New creates the model and opens the requested files.
@@ -161,6 +167,9 @@ func New(opts Options) *Model {
 	m.loadProjectState()
 	for _, f := range opts.Files {
 		m.openAt(f.Path, f.Line, f.Col, false)
+	}
+	if len(opts.Files) == 0 {
+		m.reopenTabs()
 	}
 	m.restoreHotExit(len(opts.Files) == 0)
 	if len(m.docs) == 0 {
@@ -280,6 +289,8 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.quit {
 		m.shutdown()
 		cmds = append(cmds, tea.Quit)
+	} else if m.nextRoot != "" {
+		m.shutdown() // the Window opens the next project
 	}
 	return m, tea.Batch(cmds...)
 }
