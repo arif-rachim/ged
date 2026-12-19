@@ -16,6 +16,8 @@ func (m *Model) registerCommands() {
 
 	// File and app.
 	r.Register("new-file", "New file", do(m.newFile))
+	r.Register("open-folder", "Open Folder…", do(m.openFolderPicker))
+	r.Register("recent-projects", "Recent Projects…", do(m.recentProjectsPicker))
 	r.Register("run", "Run…", do(m.pickTask))
 	r.Register("run-at-cursor", "Run test or script at cursor", do(m.runAtCursor))
 	r.Register("rerun", "Run again", do(m.rerun))

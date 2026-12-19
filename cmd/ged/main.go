@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/arif-rachim/ged/internal/app"
+	"github.com/arif-rachim/ged/internal/bundle"
 	"github.com/arif-rachim/ged/internal/config"
 )
 
@@ -23,14 +24,26 @@ func main() {
 	root := flag.String("root", "", "project root (default: current directory)")
 	cfgPath := flag.String("config", config.Path(), "config file")
 	flag.Usage = func() {
-		fmt.Fprintf(os.Stderr, "usage: ged [flags] [path[:line[:col]] ...]\n\n")
+		fmt.Fprintf(os.Stderr, "usage: ged [flags] [folder | path[:line[:col]] ...]\n\n")
 		flag.PrintDefaults()
 	}
 	flag.Parse()
 
 	if *showVersion {
 		fmt.Println("ged", version)
+		if bundle.Present() {
+			fmt.Println("bundled:")
+			for _, l := range strings.Split(bundle.Manifest(), "\n") {
+				fmt.Println("  " + l)
+			}
+		}
 		return
+	}
+	// A full build carries Python, Node.js and language servers.
+	if _, err := bundle.Setup(config.DataDir(), func() {
+		fmt.Fprintln(os.Stderr, "ged: unpacking the bundled Python, Node.js and language servers (first start only)…")
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, "ged:", err)
 	}
 	cfg, cfgErr := config.Load(*cfgPath)
 	if *keytest {
@@ -45,16 +58,23 @@ func main() {
 		return
 	}
 
+	args := flag.Args()
+	if *root == "" && len(args) == 1 {
+		// "ged ~/code/app" opens the folder as the project.
+		if fi, err := os.Stat(args[0]); err == nil && fi.IsDir() {
+			*root, args = args[0], nil
+		}
+	}
 	var files []app.OpenRequest
-	for _, a := range flag.Args() {
+	for _, a := range args {
 		files = append(files, parseFileArg(a))
 	}
-	m := app.New(app.Options{Root: *root, Config: cfg, Files: files})
+	w := app.NewWindow(app.Options{Root: *root, Config: cfg, Files: files})
 	if cfgErr != nil {
-		m.ReportError("config: " + cfgErr.Error())
+		w.Model().ReportError("config: " + cfgErr.Error())
 	}
-	p := tea.NewProgram(m)
-	m.SetSender(p.Send)
+	p := tea.NewProgram(w)
+	w.SetSender(p.Send)
 	if _, err := p.Run(); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		os.Exit(1)

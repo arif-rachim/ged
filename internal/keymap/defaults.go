@@ -6,6 +6,7 @@ var DefaultBindings = [][2]string{
 	// File / app
 	{"alt+insert", "new-file"},
 	{"ctrl+alt+n", "new-file"},
+	{"ctrl+shift+o", "open-folder"},
 	{"ctrl+s", "save"},
 	{"ctrl+q", "quit"},
 	{"ctrl+w", "close-tab"},

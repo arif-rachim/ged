@@ -10,6 +10,7 @@ import (
 
 	tea "charm.land/bubbletea/v2"
 
+	"github.com/arif-rachim/ged/internal/bundle"
 	"github.com/arif-rachim/ged/internal/config"
 	"github.com/arif-rachim/ged/internal/langs"
 	"github.com/arif-rachim/ged/internal/lsp"
@@ -185,6 +186,8 @@ func (m *Model) showServers() {
 		}
 		cmd, found := s.Resolve()
 		switch {
+		case found && bundle.Owns(cmd[0]):
+			m.setStatus(serverName(name) + " comes with this ged; a new ged release updates it")
 		case found && !s.Managed():
 			m.setStatus(serverName(name) + " uses " + cmd[0] + "; update it the way it was installed")
 		case !s.CanInstall() && s.Needs() != "":
@@ -199,12 +202,14 @@ func (m *Model) showServers() {
 }
 
 func (m *Model) serverState(s *lsp.Spec) string {
-	_, found := s.Resolve()
+	cmd, found := s.Resolve()
 	switch {
 	case m.lsp.install.running[s.Name]:
 		return "installing…"
 	case s.Managed():
 		return "installed by ged, Enter updates"
+	case found && bundle.Owns(cmd[0]):
+		return "bundled with ged"
 	case found:
 		return "installed"
 	case s.CanInstall():

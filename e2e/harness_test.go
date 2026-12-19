@@ -94,7 +94,10 @@ type Options struct {
 	LeavePATH bool
 	// InstallPrompt lets ged offer to install missing language servers.
 	InstallPrompt bool
-	W, H          int
+	// NoRoot leaves out -root: ged finds the project from its arguments
+	// or the working directory (Root).
+	NoRoot bool
+	W, H   int
 }
 
 // Start creates a project folder, writes the files and launches ged.
@@ -129,7 +132,11 @@ func Start(t *testing.T, o Options) *Session {
 		h = termH
 	}
 
-	args := append([]string{"-root", root, "-config", cfgPath}, o.Args...)
+	args := []string{"-config", cfgPath}
+	if !o.NoRoot {
+		args = append(args, "-root", root)
+	}
+	args = append(args, o.Args...)
 	cmd := exec.Command(gedBin, args...)
 	cmd.Dir = root
 	path := "/usr/bin:/bin"

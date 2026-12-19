@@ -28,8 +28,9 @@ func TestMenuKeyboard(t *testing.T) {
 		t.Fatalf("F10 did not open the File menu:\n%s", h.screen())
 	}
 	h.key(tea.KeyDown, 0)
+	h.key(tea.KeyDown, 0)
 	h.key(tea.KeyDown, 0) // skips the separator
-	if got := h.m.menu.items[h.m.menu.sel].label; got != "Save" {
+	if got := h.m.menu.items[h.m.menu.sel].label; got != "Go to file" {
 		t.Fatalf("down selected %q", got)
 	}
 	h.typeText("x")

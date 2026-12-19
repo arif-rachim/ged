@@ -18,7 +18,7 @@ type shortcutSection struct {
 }
 
 var shortcutSections = []shortcutSection{
-	{"File and tabs", []string{"new-file", "save", "save-all", "close-tab", "close-other-tabs", "next-tab", "prev-tab", "switch-tab",
+	{"File and tabs", []string{"new-file", "open-folder", "recent-projects", "save", "save-all", "close-tab", "close-other-tabs", "next-tab", "prev-tab", "switch-tab",
 		"move-tab-left", "move-tab-right", "reload-from-disk", "local-history", "rename-file", "delete-file", "undo-file-operation", "quit"}},
 	{"Editing", []string{"undo", "redo", "copy", "cut", "paste", "select-all", "duplicate-line", "move-lines-up", "move-lines-down", "toggle-comment",
 		"newline", "backspace", "delete", "delete-word-left", "delete-word-right", "indent", "unindent", "escape"}},
