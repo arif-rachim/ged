@@ -8,6 +8,8 @@ func (m *Model) handleServiceMsg(msg tea.Msg) {
 		return
 	}
 	switch msg := msg.(type) {
+	case hoverRestMsg:
+		m.onHoverRest(msg)
 	case occurTickMsg:
 		m.onOccurTick(msg)
 	case occurMsg:

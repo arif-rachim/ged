@@ -105,7 +105,7 @@ func TestLSPDiagnostics(t *testing.T) {
 
 func TestLSPRename(t *testing.T) {
 	s := startGopls(t, "main.go:4:3")
-	s.Press("f2")
+	s.Press("shift+f6")
 	s.WaitFor("Rename hello to")
 	// The prompt starts with the old name; replace it.
 	for range len("hello") {

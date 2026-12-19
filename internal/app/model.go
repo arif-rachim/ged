@@ -117,6 +117,8 @@ type Model struct {
 	savedActive string
 	// nextRoot is the folder to open next as the project (Window).
 	nextRoot string
+	// pop describes the problems under the mouse or at the cursor.
+	pop *problemPop
 }
 
 // New creates the model and opens the requested files.
@@ -316,8 +318,9 @@ func (m *Model) handleKey(msg tea.KeyPressMsg) {
 		m.menuKey(k)
 		return
 	}
-	if len(m.lsp.hover) > 0 {
+	if len(m.lsp.hover) > 0 || m.pop != nil {
 		m.lsp.hover = nil
+		m.pop = nil
 		if keymap.FromTea(k) == "esc" {
 			return
 		}
@@ -486,7 +489,7 @@ func (m *Model) editorHeight() int {
 }
 
 func (m *Model) textWidth() int {
-	return m.paneWidth() - m.gutterWidth(m.doc())
+	return m.paneWidth() - m.gutterWidth(m.doc()) - m.stripeWidth(m.doc())
 }
 
 // View implements tea.Model.
@@ -504,7 +507,9 @@ func (m *Model) View() tea.View {
 	v.BackgroundColor = view.RGBA(m.theme.Base.BG)
 	v.ForegroundColor = view.RGBA(m.theme.Base.FG)
 	if m.cfg.Mouse {
-		v.MouseMode = tea.MouseModeCellMotion
+		// Every move, also without a button: resting on a problem
+		// describes it.
+		v.MouseMode = tea.MouseModeAllMotion
 	}
 	if m.width <= 0 || m.height <= 0 {
 		return v
@@ -582,6 +587,7 @@ func (m *Model) render() ([]string, int, int) {
 	if m.prompt == nil && m.picker == nil {
 		m.renderSignature(lines, cx, cy)
 		m.renderHover(lines, cx, cy)
+		m.renderProblemPop(lines, cx, cy)
 		m.renderCompletion(lines, cx, cy)
 	}
 	if m.prompt != nil {

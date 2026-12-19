@@ -24,6 +24,7 @@ func (m *Model) registerCommands() {
 	r.Register("stop-task", "Stop", do(m.stopTask))
 	r.Register("show-run", "Show output of the last run", do(m.showRun))
 	r.Register("next-problem", "Next problem", do(func() { m.gotoProblem(1) }))
+	r.Register("show-error-description", "Show error description", do(m.showErrorDescription))
 	r.Register("prev-problem", "Previous problem", do(func() { m.gotoProblem(-1) }))
 	r.Register("split-right", "Split editor", do(m.splitRight))
 	r.Register("unsplit", "Close split", do(m.unsplit))
