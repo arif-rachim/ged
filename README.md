@@ -29,6 +29,7 @@ ged is for that moment. It is one binary that behaves like the IDE you already k
 - **Real code intelligence.** Go to definition, find usages, call hierarchy, hover, diagnostics, rename and autocomplete come from language servers; ged offers to install a missing one.
 - **Problems where you look.** Rest the mouse on a wavy underline, or press `Ctrl+F1`, for the full message. The editor's top right corner counts errors and warnings (click it for the list), and marks on its right edge show where they are in the file.
 - **Reads the code for you.** Names of parameters and inferred types show inside the lines, names are coloured by what they are, and code nothing uses is faded (deprecated names are struck out). `Ctrl+Shift+I` shows a definition without leaving the file, and renaming happens right in the text.
+- **Types along.** Postfix templates (`user.notnull` + `Tab`), complete statement, surround with, a clipboard history, and the closing tag follows when you rename the opening one.
 - **Suggested fixes.** The best repair for a problem shows behind its line; `Alt+Enter` applies it or lists the others.
 - **Git, tests and scripts built in.** Commit, blame and file history, and run a test or a `package.json` script without leaving the editor.
 - **Useful with zero servers.** Highlighting, find in files and Search Everywhere work out of the box through a built-in symbol index. Every language server is optional.
@@ -92,7 +93,7 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Find / Replace in file | `Ctrl+F` / `Ctrl+R` | |
 | Find in files | `Ctrl+Shift+F` | `Alt+F` |
 | Replace in files | `Ctrl+Shift+R` | `Alt+R` |
-| Undo last replace in files | `Ctrl+Shift+U` | |
+| Undo last replace in files | `Ctrl+Alt+Z` | |
 | Go to line[:column] | `Ctrl+G` | |
 | Search Everywhere | `Shift` `Shift` | `Ctrl+T`, `Alt+Space` |
 | Go to file | `Ctrl+Shift+N` | `Alt+N`, `Ctrl+P` |
@@ -131,6 +132,12 @@ Then press `F1` for the searchable shortcut list, or `F10` for the menu bar.
 | Hover | `Ctrl+K` | |
 | Autocomplete (opens by itself while typing; `Tab` or `Enter` accepts, `↑`/`↓` choose, `Esc` closes) | `Ctrl+Space` | |
 | Problems in file | `Alt+E` | |
+| Postfix template (`x.if`, `.for`, `.log`, `.return`, `.not`…) | `Tab` | |
+| Complete statement (close brackets, add `;` or the block) | `Ctrl+Shift+Enter` | `Alt+;` |
+| Surround with `if`, `try`, a tag… | `Ctrl+Alt+T` | `Alt+W` |
+| Join lines | `Ctrl+Shift+J` | Edit menu |
+| Upper/lower case | `Ctrl+Shift+U` | `Alt+U` |
+| Paste from history | `Ctrl+Shift+V` | `Alt+V` |
 | Quick definition (a popup; `Enter` goes there) | `Ctrl+Shift+I` | `Alt+Q` |
 | Back / Forward to where you were | `Alt+Left` / `Alt+Right` | `Ctrl+Alt+Left` / `Right`, `Alt+[` / `Alt+]` |
 | Next / previous result | `F3` / `Shift+F3` | |

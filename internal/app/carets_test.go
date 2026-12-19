@@ -174,8 +174,8 @@ func TestLiveTemplates(t *testing.T) {
 	if !strings.Contains(h.text(), "console.log(k);  ") && !strings.Contains(h.text(), "console.log(k); ") {
 		t.Fatalf("tab: %q", h.text())
 	}
-	// Not after a dot, in strings, or in other languages.
-	for _, s := range []string{"x.log", "\"log"} {
+	// Not for a member of that name, or in strings.
+	for _, s := range []string{"logger.log", "\"log"} {
 		h.m.doc().Buf.SetCursor(h.m.doc().Buf.End(), false)
 		h.typeText(s)
 		h.key(tea.KeyTab, 0)

@@ -163,7 +163,7 @@ func (m *Model) blockCopy(d *Document, cut bool) bool {
 		return false
 	}
 	text := d.blockText(s)
-	m.clipboard, m.blockClip = text, text
+	m.setClipboard(text, text)
 	m.cmd(tea.SetClipboard(text))
 	if cut {
 		m.blockReplace(d, s, "")

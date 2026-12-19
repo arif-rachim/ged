@@ -90,7 +90,7 @@ func (w *Window) next() tea.Cmd {
 	n.syncCmds = old.syncCmds
 	n.width, n.height = old.width, old.height
 	n.kitty, n.kittyKnown = old.kitty, old.kittyKnown
-	n.clipboard, n.blockClip = old.clipboard, old.blockClip
+	n.clipboard, n.blockClip, n.clips = old.clipboard, old.blockClip, old.clips
 	w.gen++
 	w.m = n
 	if w.send != nil {

@@ -62,7 +62,7 @@ func TestMenuMouse(t *testing.T) {
 	if !h.m.menu.open || menus[h.m.menu.menu].title != "Edit" {
 		t.Fatalf("menu %+v", h.m.menu)
 	}
-	h.clickAt(h.m.menu.x+2, h.m.menu.y+6, 0) // undo, redo, -, cut, copy, paste, select-all
+	h.clickAt(h.m.menu.x+2, h.m.menu.y+7, 0) // undo, redo, -, cut, copy, paste, history, select-all
 	b := h.m.doc().Buf
 	if h.m.menu.open || b.TextRange(b.Selection()) != "one\n" {
 		t.Fatalf("select all: %q", b.TextRange(b.Selection()))
