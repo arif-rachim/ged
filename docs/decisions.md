@@ -384,6 +384,36 @@ All of these were run by the integration tests in this environment.
 - Hit testing reuses the layout functions of the renderer; tab positions
   and the picker box are recorded while drawing.
 
+## Full build with Python, Node.js and language servers
+
+- Arif asked for one build file that also holds a Python environment and a
+  Node runtime, so the language servers work out of the box.
+- The payload (`bin/`, `node/`, `python/`, `servers/`) is a tar.gz that
+  `go:embed` puts inside the binary when built with `-tags bundle`;
+  `scripts/bundle.sh` makes it. A plain build has no payload and is unchanged.
+- One file rather than an archive with folders: nothing to keep together,
+  and files ged unpacks itself carry no macOS quarantine flag. Appending the
+  payload after the binary was rejected: it breaks the macOS code signature.
+- Unpacked once per payload into `DataDir/bundle/<id>` (id = hash of the
+  manifest), through a temporary folder and a rename so a cut-off unpack is
+  never used. Older bundles are removed.
+- Its folders go at the end of PATH (ged's own and its children's), so the
+  servers resolve with the existing `exec.LookPath` code, the runner finds
+  `python3`, and the npm installer finds `npm`. User-installed tools win.
+- npm's `.bin` links are made for the build machine, so `launchers.mjs`
+  writes `bin/` launchers (sh / .cmd) that run each server with the bundled
+  node. npm's `--os/--cpu` fetches the target's native packages (tsgo).
+- Python is python-build-standalone (stripped, tests and Tk demos removed);
+  Node and Python are pinned in the script, servers take `@latest` like
+  ged's own installer. Not bundled: the Go toolchain.
+- Offline is the goal (Arif): every built-in server is in the bundle, so
+  `Resolve` always finds one and the install prompt never opens. Also
+  bundled: ShellCheck (koalaman release; x64 on Windows Arm) and
+  typescript-language-server with TypeScript 6, pinned because TypeScript 7
+  has no tsserver. The install picker says "bundled with ged" for them.
+  YAML/JSON schemas from the web just stay unchecked offline (tested: the
+  YAML server reports nothing, no error).
+
 ## Open questions
 
 - Piece table: not needed yet; a 10k-line file edits instantly with rune
