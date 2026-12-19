@@ -135,12 +135,12 @@ func (s *Spec) InstallServer(ctx context.Context) error {
 	if _, ok := s.resolveInstalled(); !ok {
 		return fmt.Errorf("%s finished, but %s is not there", args[0], s.Commands[0][0])
 	}
-	if s.Name == "bash" {
-		// ShellCheck fetches its program on first use: do that now, or the
-		// first script opened has no problems. Without it the server still
-		// works.
-		if sc := s.shellcheck(); sc != "" {
-			warm := exec.CommandContext(ctx, sc, "--version")
+	for _, name := range s.Warm {
+		// Some helpers fetch their program on first use (ShellCheck): do
+		// that now, or the first file opened gets nothing from them. The
+		// server still works without them.
+		if p := s.InstalledBin(name); p != "" {
+			warm := exec.CommandContext(ctx, p, "--version")
 			warm.Dir, warm.WaitDelay = s.Dir, 2*time.Second
 			_ = warm.Run()
 		}

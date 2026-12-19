@@ -33,7 +33,7 @@ func runHarness(t *testing.T, files map[string]string, open string) (*harness, f
 func (h *harness) taskNames() string {
 	var out []string
 	for _, t := range h.m.tasks() {
-		out = append(out, t.name)
+		out = append(out, t.Name)
 	}
 	return strings.Join(out, "|")
 }
@@ -60,7 +60,7 @@ func TestTasksOfProject(t *testing.T) {
 		if !ok {
 			return ""
 		}
-		return relPath(h.m.root, tk.dir) + "> " + strings.Join(tk.args, " ")
+		return relPath(h.m.root, tk.Dir) + "> " + strings.Join(tk.Args, " ")
 	}
 	for _, c := range []struct {
 		file string
@@ -121,7 +121,7 @@ func TestRerunStopsTheOldOne(t *testing.T) {
 		t.Skip("no sh")
 	}
 	h, wait := runHarness(t, map[string]string{"a.txt": ""}, "a.txt")
-	h.m.startTask(task{"server", h.m.root, []string{"sh", "-c", "echo up $$; sleep 60"}})
+	h.m.startTask(task{Name: "server", Dir: h.m.root, Args: []string{"sh", "-c", "echo up $$; sleep 60"}})
 	started := func() bool { return len(h.m.run.panel.list.Items) > 1 }
 	wait("start", started)
 	first := h.m.run.panel.list.Items[1].Label
@@ -132,7 +132,7 @@ func TestRerunStopsTheOldOne(t *testing.T) {
 	if !strings.Contains(h.m.run.panel.info, "stopped") {
 		t.Fatalf("info %q", h.m.run.panel.info)
 	}
-	h.m.startTask(task{"none", h.m.root, []string{"no-such-program-x"}})
+	h.m.startTask(task{Name: "none", Dir: h.m.root, Args: []string{"no-such-program-x"}})
 	if !strings.Contains(h.m.status, "not installed") {
 		t.Fatalf("status %q", h.m.status)
 	}

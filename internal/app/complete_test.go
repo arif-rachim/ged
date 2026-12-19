@@ -13,6 +13,7 @@ import (
 
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/config"
+	"github.com/arif-rachim/ged/internal/langs"
 	"github.com/arif-rachim/ged/internal/lsp"
 )
 
@@ -297,7 +298,7 @@ func serverModel(t *testing.T, srv, file string, files map[string]string) (m *Mo
 	if testing.Short() {
 		t.Skip("integration")
 	}
-	if _, ok := lsp.Specs(nil)[srv].Resolve(); !ok {
+	if _, ok := langs.Specs(nil)[srv].Resolve(); !ok {
 		t.Skip(srv + " server not installed")
 	}
 	root := t.TempDir()
