@@ -283,13 +283,47 @@ audit, priority 1:
 
 Not yet (see the audit): debugger, Python console, test results tree,
 docstring stubs, override/implement methods, refactorings beyond the
-server's, go to test, installing a missing package, poetry environments
-outside the project.
+server's, go to test, poetry environments outside the project.
+
+## Alt+Enter like WebStorm and PyCharm
+
+An audit with real servers (tsgo, basedpyright) found 10 of 15 common
+WebStorm/PyCharm Alt+Enter cases working. This closes the rest:
+
+- TypeScript refactorings next to tsgo: tsgo (and TypeScript 7) send no
+  refactorings, so `typescript-language-server` with TypeScript 6's
+  tsserver runs beside it as a secondary server that only answers
+  `refactor` code actions (`Spec.OnlyActions`: ged keeps only its
+  text-sync and code-action capabilities and drops its problems). It joins
+  only when a tsserver.js is found (the project's own, or next to the
+  program: ged's install, npm -g, the full build) and the file's own server
+  is not typescript-language-server already (`Spec.CanRun`). Install it
+  from Code menu > Install language servers ("TypeScript refactorings").
+- typescript-language-server as the main server now gets `tsserver.path`
+  when the project has no TypeScript of its own (`Spec.InitOptionsFor`);
+  before, it failed to start.
+- Declare property 'y' in A (TypeScript, class or interface in the same
+  file; the type comes from an assignment, else `any`) and Add attribute
+  'y' to class A (Python: `self.y = None` in `__init__`, which is added
+  when missing), in `internal/fixes/members.go`.
+- Install package for a Python import that is not found: `uv add`,
+  `poetry add` or `pipenv install` by lock file, else pip of the project's
+  Python (`python.InstallTask`). Known module/package name differences
+  (yaml → PyYAML, cv2 → opencv-python, ...) are mapped.
+- The server's `from x import y` counts as an import, so ged's own
+  "Import 'y' from x" is not listed twice.
+- Tests: `internal/fixes/members_test.go`, `internal/langs/javascript`
+  (finding tsserver.js), `python.InstallTask`, and e2e with real servers
+  (`TestSuggestionsRealServers` new cases, `TestSuggestionPythonPackage`,
+  `TestTypeScriptRefactorsNextToTsgo`). CI installs typescript@6 and
+  typescript-language-server.
+
+Not yet: Add method for a call to a missing method, members of classes in
+other files, `tsc --lsp` of TypeScript 7 as a server command.
 
 ## Not done yet (notes)
 
 - Piece table (Phase 5): not started; rune-slice lines are still fast
   enough. Simple auto-indent and bracket pairing from Phase 5 are in.
-- Other refactorings (extract, move, code actions) are not supported.
 - `workspaceSymbol/resolve` is declared but not used: a symbol without a
   range opens at the top of its file.

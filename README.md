@@ -27,7 +27,7 @@ ged is for that moment. It is one binary that behaves like the IDE you already k
 
 - **The shortcuts you already know.** `Shift` `Shift`, `Ctrl+B`, `Alt+F7`, `Shift+F6`, `Ctrl+Shift+F`: the WebStorm keymap, with an `Alt` fallback for every key a terminal cannot send.
 - **Real code intelligence.** Go to definition, find usages, call hierarchy, hover, diagnostics, rename and autocomplete come from language servers; ged offers to install a missing one.
-- **Suggested fixes.** The best repair for a problem shows behind its line; `Alt+Enter` applies it or lists the others.
+- **Suggested fixes.** The best repair for a problem shows behind its line; `Alt+Enter` applies it or lists the others: add import, create function, declare property, add attribute, install package (npm, pip, uv, Poetry), and TypeScript's refactorings.
 - **Git, tests and scripts built in.** Commit, blame and file history, and run a test or a `package.json` script without leaving the editor.
 - **Useful with zero servers.** Highlighting, find in files and Search Everywhere work out of the box through a built-in symbol index. Every language server is optional.
 - **Project-wide search and replace.** Find in files searches while you type. Replace in files shows a preview first and can be undone with one key.

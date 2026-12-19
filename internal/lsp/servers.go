@@ -46,6 +46,27 @@ type Spec struct {
 	// their own server; RootFor picks its root for a file, "" for none.
 	Also    []string
 	RootFor func(file, projectRoot string, ignoreDirs []string) string
+	// InitOptionsFor replaces InitOptions when it returns something: options
+	// that depend on the root and the program found (where TypeScript's
+	// tsserver is).
+	InitOptionsFor func(root string, cmd []string) any
+	// CanRun reports whether the program found will work; a Secondary
+	// server that will not is left out quietly.
+	CanRun func(root string, cmd []string) bool
+	// OnlyActions makes a Secondary server one that only offers code
+	// actions of these kinds (prefixes such as "refactor"): ged ignores its
+	// problems, completions and everything else.
+	OnlyActions []string
+}
+
+// InitOptionsAt are the initialization options for a server started as cmd.
+func (s *Spec) InitOptionsAt(root string, cmd []string) any {
+	if s.InitOptionsFor != nil {
+		if o := s.InitOptionsFor(root, cmd); o != nil {
+			return o
+		}
+	}
+	return s.InitOptions
 }
 
 // SettingsAt are the settings for a server started in root.

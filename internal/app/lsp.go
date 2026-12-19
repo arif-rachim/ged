@@ -111,17 +111,34 @@ func (m *Model) attachments(d *Document) []attachment {
 		return nil
 	}
 	var out []attachment
-	if s := m.lsp.specs[d.Lang.Server]; s != nil && d.Lang.Server != "" {
-		out = append(out, attachment{name: s.Name, root: s.FindRoot(d.Abs, m.root), primary: true})
+	own := m.lsp.specs[d.Lang.Server]
+	if own != nil && d.Lang.Server != "" {
+		out = append(out, attachment{name: own.Name, root: own.FindRoot(d.Abs, m.root), primary: true})
 	}
 	for _, name := range m.secondaryNames() {
 		if s := m.lsp.specs[name]; s.Serves(d.Lang.LSPID) && s.RootFor != nil {
-			if root := m.secondaryRoot(s, d.Abs); root != "" {
+			if root := m.secondaryRoot(s, own, d.Abs); root != "" {
 				out = append(out, attachment{name: name, root: root})
 			}
 		}
 	}
 	return out
+}
+
+// canJoin reports whether a secondary server with CanRun is installed,
+// will work in root, and is not the program the file's own server runs
+// already (typescript-language-server serving TypeScript itself).
+func canJoin(s, own *lsp.Spec, root string) bool {
+	cmd, ok := s.Resolve()
+	if !ok || !s.CanRun(root, cmd) {
+		return false
+	}
+	if own != nil {
+		if oc, ok := own.Resolve(); ok && filepath.Base(oc[0]) == filepath.Base(cmd[0]) {
+			return false
+		}
+	}
+	return true
 }
 
 // secondaryNames are the servers that join a file's own (Tailwind, Ruff),
@@ -141,7 +158,7 @@ func (m *Model) secondaryNames() []string {
 
 // secondaryRoot is the root of a secondary server for a file, remembered
 // per folder: finding a Tailwind root can walk the project.
-func (m *Model) secondaryRoot(s *lsp.Spec, abs string) string {
+func (m *Model) secondaryRoot(s, own *lsp.Spec, abs string) string {
 	key := s.Name + "\x00" + filepath.Dir(abs)
 	m.lsp.twMu.Lock()
 	r, ok := m.lsp.twRoots[key]
@@ -150,6 +167,9 @@ func (m *Model) secondaryRoot(s *lsp.Spec, abs string) string {
 		return r
 	}
 	r = s.RootFor(abs, m.root, m.cfg.IgnoreDirs)
+	if r != "" && s.CanRun != nil && !canJoin(s, own, r) {
+		r = ""
+	}
 	m.lsp.twMu.Lock()
 	m.lsp.twRoots[key] = r
 	m.lsp.twMu.Unlock()

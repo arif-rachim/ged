@@ -68,12 +68,28 @@ func (c *Client) CodeActions(ctx context.Context, uri string, r Range, diags []j
 	if diags == nil {
 		diags = []json.RawMessage{}
 	}
+	cx := map[string]any{"diagnostics": diags, "triggerKind": 1}
+	if len(c.OnlyActions) > 0 {
+		cx["diagnostics"], cx["only"] = []json.RawMessage{}, c.OnlyActions
+	}
 	var raw json.RawMessage
 	err := c.conn.Call(ctx, "textDocument/codeAction", map[string]any{
-		"textDocument": map[string]any{"uri": uri}, "range": r,
-		"context": map[string]any{"diagnostics": diags, "triggerKind": 1},
+		"textDocument": map[string]any{"uri": uri}, "range": r, "context": cx,
 	}, &raw)
-	return DecodeCodeActions(raw), err
+	as := DecodeCodeActions(raw)
+	if len(c.OnlyActions) == 0 {
+		return as, err
+	}
+	var out []CodeAction
+	for _, a := range as {
+		for _, k := range c.OnlyActions {
+			if a.Kind == k || strings.HasPrefix(a.Kind, k+".") {
+				out = append(out, a)
+				break
+			}
+		}
+	}
+	return out, err
 }
 
 // SourceActions asks for the actions of a kind ("source.organizeImports")

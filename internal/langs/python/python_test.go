@@ -144,3 +144,19 @@ func TestRuffRoot(t *testing.T) {
 }
 
 func kitHasRuff() bool { return ruffRoot(os.TempDir()+"/x.py", os.TempDir(), nil) != "" }
+
+func TestInstallTask(t *testing.T) {
+	p, _ := setup(t, map[string]string{".venv/bin/python": "", "pyproject.toml": "", "app/main.py": ""})
+	got := InstallTask(p, filepath.Join(string(p), "app"), "requests")
+	want := []string{filepath.Join(string(p), ".venv", "bin", "python"), "-m", "pip", "install", "requests"}
+	if strings.Join(got.Args, " ") != strings.Join(want, " ") || got.Dir != string(p) {
+		t.Errorf("pip: %+v", got)
+	}
+	bin := t.TempDir()
+	os.WriteFile(filepath.Join(bin, "uv"), []byte("#!/bin/sh\n"), 0o755)
+	t.Setenv("PATH", bin)
+	os.WriteFile(filepath.Join(string(p), "uv.lock"), nil, 0o644)
+	if got := InstallTask(p, filepath.Join(string(p), "app"), "requests"); strings.Join(got.Args, " ") != "uv add requests" {
+		t.Errorf("uv: %+v", got)
+	}
+}

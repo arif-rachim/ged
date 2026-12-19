@@ -339,7 +339,8 @@ func (m *Model) onActions(msg lspActionsMsg) {
 func repairRank(title string) int {
 	t := strings.ToLower(title)
 	switch {
-	case strings.HasPrefix(t, "import "), strings.HasPrefix(t, "add import"), strings.HasPrefix(t, "update import"):
+	case strings.HasPrefix(t, "import "), strings.HasPrefix(t, "add import"), strings.HasPrefix(t, "update import"),
+		strings.HasPrefix(t, "from ") && strings.Contains(t, " import "): // Python
 		return 0
 	case strings.HasPrefix(t, "change to "), strings.HasPrefix(t, "rename to "):
 		return 1

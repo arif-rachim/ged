@@ -292,3 +292,23 @@ func rel(root, path string) string {
 	}
 	return filepath.ToSlash(path)
 }
+
+// InstallTask adds a package to the project the way it is managed: uv,
+// Poetry or Pipenv by their lock files, else pip of the project's Python.
+func InstallTask(p kit.Project, dir, name string) kit.Task {
+	for _, x := range []struct {
+		file string
+		args []string
+	}{
+		{"uv.lock", []string{"uv", "add"}},
+		{"poetry.lock", []string{"poetry", "add"}},
+		{"Pipfile", []string{"pipenv", "install"}},
+	} {
+		if d := kit.Nearest(p, dir, x.file); d != "" {
+			if _, err := exec.LookPath(x.args[0]); err == nil {
+				return kit.Task{Name: "install " + name, Dir: d, Args: append(x.args, name)}
+			}
+		}
+	}
+	return kit.Task{Name: "install " + name, Dir: Root(p, dir), Args: []string{Interpreter(p, dir), "-m", "pip", "install", name}}
+}

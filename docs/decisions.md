@@ -387,6 +387,17 @@ All of these were run by the integration tests in this environment.
 - Not moved yet: the quick fixes (`internal/fixes`) and the symbol scanners
   (`internal/symbols`), which are organised by problem and by parser.
 
+## TypeScript refactorings beside tsgo
+
+- tsgo is kept as the main TypeScript server (fast, what TypeScript 7 is),
+  and tsserver runs beside it only for refactorings rather than switching
+  back to tsserver for everything. It costs a second process per project,
+  so it starts only when a TypeScript 6 tsserver.js is there; projects
+  without one keep working as before.
+- Declare property and Add attribute are made by ged from the message,
+  like the other own fixes, because neither tsgo nor basedpyright offers
+  them.
+
 ## Open questions
 
 - Piece table: not needed yet; a 10k-line file edits instantly with rune
