@@ -65,8 +65,53 @@ jobs:
           name: ged-${{ matrix.goos }}-${{ matrix.goarch }}
           path: dist/*
 
+  # The "full" ged carries Python, Node.js and the language servers inside
+  # the binary (see scripts/bundle.sh), so every language works out of the box.
+  bundle:
+    needs: test
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        include:
+          - { goos: linux, goarch: amd64 }
+          - { goos: linux, goarch: arm64 }
+          - { goos: darwin, goarch: amd64 }
+          - { goos: darwin, goarch: arm64 }
+          - { goos: windows, goarch: amd64 }
+          - { goos: windows, goarch: arm64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Build the full ged
+        env:
+          GOOS_T: ${{ matrix.goos }}
+          GOARCH_T: ${{ matrix.goarch }}
+          VERSION: ${{ github.ref_name }}
+        run: |
+          name="ged-full_${VERSION}_${GOOS_T}_${GOARCH_T}"
+          ext=""
+          if [ "$GOOS_T" = "windows" ]; then ext=".exe"; fi
+          scripts/bundle.sh "$GOOS_T" "$GOARCH_T" "$VERSION" "dist/$name/ged${ext}"
+          cp README.md "dist/$name/"
+          cd dist
+          if [ "$GOOS_T" = "windows" ]; then
+            zip -qr "$name.zip" "$name"
+          else
+            tar -czf "$name.tar.gz" "$name"
+          fi
+          rm -rf "$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ged-full-${{ matrix.goos }}-${{ matrix.goarch }}
+          path: dist/*
+
   release:
-    needs: build
+    needs: [build, bundle]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4

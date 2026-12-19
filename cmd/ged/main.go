@@ -11,6 +11,7 @@ import (
 	tea "charm.land/bubbletea/v2"
 
 	"github.com/arif-rachim/ged/internal/app"
+	"github.com/arif-rachim/ged/internal/bundle"
 	"github.com/arif-rachim/ged/internal/config"
 )
 
@@ -30,7 +31,19 @@ func main() {
 
 	if *showVersion {
 		fmt.Println("ged", version)
+		if bundle.Present() {
+			fmt.Println("bundled:")
+			for _, l := range strings.Split(bundle.Manifest(), "\n") {
+				fmt.Println("  " + l)
+			}
+		}
 		return
+	}
+	// A full build carries Python, Node.js and language servers.
+	if _, err := bundle.Setup(config.DataDir(), func() {
+		fmt.Fprintln(os.Stderr, "ged: unpacking the bundled Python, Node.js and language servers (first start only)…")
+	}); err != nil {
+		fmt.Fprintln(os.Stderr, "ged:", err)
 	}
 	cfg, cfgErr := config.Load(*cfgPath)
 	if *keytest {
