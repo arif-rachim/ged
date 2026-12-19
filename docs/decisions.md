@@ -387,7 +387,14 @@ All of these were run by the integration tests in this environment.
   node. npm's `--os/--cpu` fetches the target's native packages (tsgo).
 - Python is python-build-standalone (stripped, tests and Tk demos removed);
   Node and Python are pinned in the script, servers take `@latest` like
-  ged's own installer. Not bundled: shellcheck, the Go toolchain.
+  ged's own installer. Not bundled: the Go toolchain.
+- Offline is the goal (Arif): every built-in server is in the bundle, so
+  `Resolve` always finds one and the install prompt never opens. Also
+  bundled: ShellCheck (koalaman release; x64 on Windows Arm) and
+  typescript-language-server with TypeScript 6, pinned because TypeScript 7
+  has no tsserver. The install picker says "bundled with ged" for them.
+  YAML/JSON schemas from the web just stay unchecked offline (tested: the
+  YAML server reports nothing, no error).
 
 ## Open questions
 

@@ -121,3 +121,16 @@ func TestSetupWithoutBundle(t *testing.T) {
 		t.Errorf("got %q, %v", dir, err)
 	}
 }
+
+func TestOwns(t *testing.T) {
+	old := active
+	t.Cleanup(func() { active = old })
+	active = ""
+	if Owns("/x/bin/tsgo") {
+		t.Error("no bundle owns nothing")
+	}
+	active = filepath.Join("/data", "bundle", "abc")
+	if !Owns(filepath.Join(active, "bin", "tsgo")) || Owns(filepath.Join("/data", "bundle", "abcd", "bin", "tsgo")) {
+		t.Error("wrong owner check")
+	}
+}

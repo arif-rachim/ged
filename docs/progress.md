@@ -256,4 +256,10 @@ both).
   every LSP integration test passes (TypeScript, Python, Go, YAML, Bash,
   Markdown, Tailwind) and `go test ./internal/app/` passes. windows/amd64
   cross-builds (149 MB) but was not run on Windows; macOS was not built here.
+- Offline (Dec 19): added ShellCheck and the fallback
+  typescript-language-server + TypeScript 6. With the network cut
+  (`unshare -n`) and PATH limited to the bundle (+ a Go toolchain for
+  gopls), every LSP integration test passes, the TypeScript test also
+  passes with tsgo hidden (fallback server), and `internal/app` tests pass.
+  linux/amd64 full binary: 175 MB.
 

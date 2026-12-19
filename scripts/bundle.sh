@@ -25,12 +25,16 @@ PYTHON_VERSION=${PYTHON_VERSION:-3.14.11}
 PYTHON_BUILD=${PYTHON_BUILD:-20261215}
 NPM_PACKAGES=(
   @typescript/native-preview
+  # The fallback TypeScript server, for projects tsgo does not handle yet.
+  typescript-language-server
   basedpyright
   vscode-langservers-extracted
   yaml-language-server
   bash-language-server
   @tailwindcss/language-server
 )
+# Taken as given. TypeScript 7 has no tsserver, which the fallback needs.
+NPM_PINNED=(typescript@6)
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 WORK=$(mktemp -d)
@@ -40,13 +44,13 @@ DL="$WORK/dl"
 mkdir -p "$STAGE/bin" "$DL"
 
 case "$GOOS_T/$GOARCH_T" in
-  linux/amd64)   NODE_PLAT=linux-x64;    NODE_EXT=tar.gz; PY_TRIPLE=x86_64-unknown-linux-gnu;   NPM_OS=linux;  NPM_CPU=x64;   MARKSMAN=marksman-linux-x64;   RUFF=ruff-x86_64-unknown-linux-musl.tar.gz ;;
-  linux/arm64)   NODE_PLAT=linux-arm64;  NODE_EXT=tar.gz; PY_TRIPLE=aarch64-unknown-linux-gnu;  NPM_OS=linux;  NPM_CPU=arm64; MARKSMAN=marksman-linux-arm64; RUFF=ruff-aarch64-unknown-linux-musl.tar.gz ;;
-  darwin/amd64)  NODE_PLAT=darwin-x64;   NODE_EXT=tar.gz; PY_TRIPLE=x86_64-apple-darwin;        NPM_OS=darwin; NPM_CPU=x64;   MARKSMAN=marksman-macos;       RUFF=ruff-x86_64-apple-darwin.tar.gz ;;
-  darwin/arm64)  NODE_PLAT=darwin-arm64; NODE_EXT=tar.gz; PY_TRIPLE=aarch64-apple-darwin;       NPM_OS=darwin; NPM_CPU=arm64; MARKSMAN=marksman-macos;       RUFF=ruff-aarch64-apple-darwin.tar.gz ;;
-  windows/amd64) NODE_PLAT=win-x64;      NODE_EXT=zip;    PY_TRIPLE=x86_64-pc-windows-msvc;     NPM_OS=win32;  NPM_CPU=x64;   MARKSMAN=marksman.exe;         RUFF=ruff-x86_64-pc-windows-msvc.zip ;;
+  linux/amd64)   NODE_PLAT=linux-x64;    NODE_EXT=tar.gz; PY_TRIPLE=x86_64-unknown-linux-gnu;   NPM_OS=linux;  NPM_CPU=x64;   MARKSMAN=marksman-linux-x64;   RUFF=ruff-x86_64-unknown-linux-musl.tar.gz; SHELLCHECK=linux.x86_64.tar.xz ;;
+  linux/arm64)   NODE_PLAT=linux-arm64;  NODE_EXT=tar.gz; PY_TRIPLE=aarch64-unknown-linux-gnu;  NPM_OS=linux;  NPM_CPU=arm64; MARKSMAN=marksman-linux-arm64; RUFF=ruff-aarch64-unknown-linux-musl.tar.gz; SHELLCHECK=linux.aarch64.tar.xz ;;
+  darwin/amd64)  NODE_PLAT=darwin-x64;   NODE_EXT=tar.gz; PY_TRIPLE=x86_64-apple-darwin;        NPM_OS=darwin; NPM_CPU=x64;   MARKSMAN=marksman-macos;       RUFF=ruff-x86_64-apple-darwin.tar.gz; SHELLCHECK=darwin.x86_64.tar.xz ;;
+  darwin/arm64)  NODE_PLAT=darwin-arm64; NODE_EXT=tar.gz; PY_TRIPLE=aarch64-apple-darwin;       NPM_OS=darwin; NPM_CPU=arm64; MARKSMAN=marksman-macos;       RUFF=ruff-aarch64-apple-darwin.tar.gz; SHELLCHECK=darwin.aarch64.tar.xz ;;
+  windows/amd64) NODE_PLAT=win-x64;      NODE_EXT=zip;    PY_TRIPLE=x86_64-pc-windows-msvc;     NPM_OS=win32;  NPM_CPU=x64;   MARKSMAN=marksman.exe;         RUFF=ruff-x86_64-pc-windows-msvc.zip; SHELLCHECK=zip ;;
   # marksman has no arm64 Windows build; Windows on Arm runs the x64 one.
-  windows/arm64) NODE_PLAT=win-arm64;    NODE_EXT=zip;    PY_TRIPLE=aarch64-pc-windows-msvc;    NPM_OS=win32;  NPM_CPU=arm64; MARKSMAN=marksman.exe;         RUFF=ruff-aarch64-pc-windows-msvc.zip ;;
+  windows/arm64) NODE_PLAT=win-arm64;    NODE_EXT=zip;    PY_TRIPLE=aarch64-pc-windows-msvc;    NPM_OS=win32;  NPM_CPU=arm64; MARKSMAN=marksman.exe;         RUFF=ruff-aarch64-pc-windows-msvc.zip; SHELLCHECK=zip ;;
   *) echo "unsupported target $GOOS_T/$GOARCH_T" >&2; exit 1 ;;
 esac
 
@@ -77,7 +81,7 @@ echo "== language servers (npm, $NPM_OS-$NPM_CPU)"
 mkdir -p "$STAGE/servers"
 (cd "$STAGE/servers" && npm install --prefix . --os="$NPM_OS" --cpu="$NPM_CPU" \
   --ignore-scripts --omit=dev --no-audit --no-fund --no-package-lock --loglevel=error \
-  "${NPM_PACKAGES[@]/%/@latest}")
+  "${NPM_PACKAGES[@]/%/@latest}" "${NPM_PINNED[@]}")
 rm -rf "$STAGE/servers/node_modules/.bin"
 # Launchers in bin/ start each server with the bundled node.
 node "$REPO/scripts/launchers.mjs" "$STAGE" "$GOOS_T" "${NPM_PACKAGES[@]}"
@@ -106,15 +110,28 @@ esac
 find "$WORK/ruff" -type f \( -name ruff -o -name ruff.exe \) -exec cp {} "$STAGE/bin/" \;
 chmod +x "$STAGE/bin/ruff$EXT"
 
+echo "== shellcheck"
+# Bash problems come from ShellCheck. Windows has an x64 build only.
+SHELLCHECK_VERSION=$(curl -fsSL https://pypi.org/pypi/shellcheck-py/json | node -p "JSON.parse(require('fs').readFileSync(0)).info.version.split('.').slice(0,3).join('.')")
+fetch "https://github.com/koalaman/shellcheck/releases/download/v$SHELLCHECK_VERSION/shellcheck-v$SHELLCHECK_VERSION.$SHELLCHECK" "$DL/shellcheck.$SHELLCHECK"
+mkdir -p "$WORK/shellcheck"
+case "$SHELLCHECK" in
+  zip) unzip -q "$DL/shellcheck.zip" -d "$WORK/shellcheck" ;;
+  *) tar -xJf "$DL/shellcheck.$SHELLCHECK" -C "$WORK/shellcheck" ;;
+esac
+find "$WORK/shellcheck" -type f \( -name shellcheck -o -name shellcheck.exe \) -exec cp {} "$STAGE/bin/" \;
+chmod +x "$STAGE/bin/shellcheck$EXT"
+
 echo "== manifest"
 npm_version() { node -p "require('$STAGE/servers/node_modules/$1/package.json').version"; }
 {
   echo "python $PYTHON_VERSION"
   echo "node $NODE_VERSION"
-  for p in "${NPM_PACKAGES[@]}"; do echo "$p $(npm_version "$p")"; done
+  for p in "${NPM_PACKAGES[@]}" "${NPM_PINNED[@]%@*}"; do echo "$p $(npm_version "$p")"; done
   echo "gopls $GOPLS_VERSION"
   echo "marksman latest"
   echo "ruff $RUFF_VERSION"
+  echo "shellcheck $SHELLCHECK_VERSION"
   echo "target $GOOS_T/$GOARCH_T"
 } > "$WORK/manifest.txt"
 cat "$WORK/manifest.txt"

@@ -58,7 +58,16 @@ func Setup(dataDir string, notify func()) (string, error) {
 		removeOld(base, filepath.Base(dir))
 	}
 	AddToPath(dir)
+	active = dir
 	return dir, nil
+}
+
+// active is the bundle folder in use, "" without one.
+var active string
+
+// Owns reports whether the program at path came with the bundle.
+func Owns(path string) bool {
+	return active != "" && strings.HasPrefix(path, active+string(filepath.Separator))
 }
 
 // unpack extracts into a temporary folder next to dir, then renames it, so
