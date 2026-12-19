@@ -22,6 +22,8 @@ type harness struct {
 	dir   string
 	clock *fakeClock
 	cfg   *config.Config
+	// w, when set, receives the messages and m follows its Model.
+	w *Window
 }
 
 func newHarness(t *testing.T, files map[string]string, open ...string) *harness {
@@ -55,14 +57,23 @@ func (h *harness) newModel(open ...string) *Model {
 
 // update sends msg and then every message produced by its commands.
 func (h *harness) update(msg tea.Msg) {
-	h.m.Update(msg)
+	h.send(msg)
 	for len(h.m.syncQueue) > 0 {
 		q := h.m.syncQueue
 		h.m.syncQueue = nil
 		for _, x := range q {
-			h.m.Update(x)
+			h.send(x)
 		}
 	}
+}
+
+func (h *harness) send(msg tea.Msg) {
+	if h.w == nil {
+		h.m.Update(msg)
+		return
+	}
+	h.w.Update(msg)
+	h.m = h.w.Model()
 }
 
 func (h *harness) path(name string) string { return filepath.Join(h.dir, name) }

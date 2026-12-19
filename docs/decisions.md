@@ -195,6 +195,24 @@ All of these were run by the integration tests in this environment.
   servers that answer on request (tsgo) are asked for up to 2000 files.
   basedpyright only reports opened files unless its own settings say more.
 
+## Opening another project
+
+- One window holds one project, as when WebStorm opens a project in the
+  same window. A terminal tab is the "new window".
+- `Window` wraps the `Model`. Opening a folder shuts the model's services
+  down and builds a fresh `Model` for the new root, so no state can leak
+  from one project to the next. Every message a model produces is stamped
+  with its generation; whatever the old project still had in flight is
+  dropped. Bubble Tea's own messages (quit, batches) pass through.
+- Unsaved files are asked about like on quit. With `hot_exit` they are
+  backed up instead and come back when the project is opened again; on
+  start, hot-exit backups of other projects are left for their project.
+- Each project remembers its open tabs and cursors (with bookmarks and
+  recent files) and reopens them when started without files to open.
+  `recent-projects.json` in the state folder keeps the last 20 projects.
+- `Ctrl+Shift+O` is free in WebStorm's keymap (it has no default for
+  Open); terminals without the kitty protocol use the File menu.
+
 ## Git
 
 - `internal/git` runs the `git` program, so configuration, hooks and signing
@@ -365,6 +383,36 @@ All of these were run by the integration tests in this environment.
   is WebStorm's gesture, but some window managers use it to move windows.
 - Hit testing reuses the layout functions of the renderer; tab positions
   and the picker box are recorded while drawing.
+
+## Full build with Python, Node.js and language servers
+
+- Arif asked for one build file that also holds a Python environment and a
+  Node runtime, so the language servers work out of the box.
+- The payload (`bin/`, `node/`, `python/`, `servers/`) is a tar.gz that
+  `go:embed` puts inside the binary when built with `-tags bundle`;
+  `scripts/bundle.sh` makes it. A plain build has no payload and is unchanged.
+- One file rather than an archive with folders: nothing to keep together,
+  and files ged unpacks itself carry no macOS quarantine flag. Appending the
+  payload after the binary was rejected: it breaks the macOS code signature.
+- Unpacked once per payload into `DataDir/bundle/<id>` (id = hash of the
+  manifest), through a temporary folder and a rename so a cut-off unpack is
+  never used. Older bundles are removed.
+- Its folders go at the end of PATH (ged's own and its children's), so the
+  servers resolve with the existing `exec.LookPath` code, the runner finds
+  `python3`, and the npm installer finds `npm`. User-installed tools win.
+- npm's `.bin` links are made for the build machine, so `launchers.mjs`
+  writes `bin/` launchers (sh / .cmd) that run each server with the bundled
+  node. npm's `--os/--cpu` fetches the target's native packages (tsgo).
+- Python is python-build-standalone (stripped, tests and Tk demos removed);
+  Node and Python are pinned in the script, servers take `@latest` like
+  ged's own installer. Not bundled: the Go toolchain.
+- Offline is the goal (Arif): every built-in server is in the bundle, so
+  `Resolve` always finds one and the install prompt never opens. Also
+  bundled: ShellCheck (koalaman release; x64 on Windows Arm) and
+  typescript-language-server with TypeScript 6, pinned because TypeScript 7
+  has no tsserver. The install picker says "bundled with ged" for them.
+  YAML/JSON schemas from the web just stay unchecked offline (tested: the
+  YAML server reports nothing, no error).
 
 ## One package per language family
 

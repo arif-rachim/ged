@@ -559,7 +559,8 @@ func (m *Model) restoreHotExit(noArgs bool) {
 		return
 	}
 	for _, e := range m.files.backups.List() {
-		if e.HotExit {
+		// Files of other projects come back with their project.
+		if e.HotExit && within(m.root, e.Path) {
 			m.openAt(e.Path, 0, 0, false)
 		}
 	}

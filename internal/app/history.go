@@ -197,7 +197,7 @@ func changeCount(a, b string) string {
 	return "+" + itoa(plus) + " -" + itoa(minus)
 }
 
-// ---- state per project: bookmarks and recent files ---------------------------
+// ---- state per project: bookmarks, recent files and open tabs ---------------------------
 
 type bookmark struct {
 	Path string `json:"path"`
@@ -209,6 +209,8 @@ type savedState struct {
 	Root      string     `json:"root"`
 	Recent    []string   `json:"recent"`
 	Bookmarks []bookmark `json:"bookmarks"`
+	Tabs      []savedTab `json:"tabs,omitempty"`
+	Active    string     `json:"active,omitempty"`
 }
 
 func (m *Model) projectStatePath() string {
@@ -225,14 +227,16 @@ func (m *Model) loadProjectState() {
 		return
 	}
 	m.sym.recentFiles, m.bookmarks = s.Recent, s.Bookmarks
+	m.savedTabs, m.savedActive = s.Tabs, s.Active
 }
 
 func (m *Model) saveProjectState() {
-	if len(m.sym.recentFiles) == 0 && len(m.bookmarks) == 0 && !m.hadState {
+	tabs, active := m.openTabs()
+	if len(m.sym.recentFiles) == 0 && len(m.bookmarks) == 0 && len(tabs) == 0 && !m.hadState {
 		return
 	}
 	m.hadState = true
-	data, err := json.Marshal(savedState{m.root, m.sym.recentFiles, m.bookmarks})
+	data, err := json.Marshal(savedState{m.root, m.sym.recentFiles, m.bookmarks, tabs, active})
 	if err != nil || os.MkdirAll(filepath.Dir(m.projectStatePath()), 0o700) != nil {
 		return
 	}
