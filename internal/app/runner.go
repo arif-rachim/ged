@@ -1,17 +1,17 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/arif-rachim/ged/internal/langs"
+	"github.com/arif-rachim/ged/internal/langs/kit"
 	"github.com/arif-rachim/ged/internal/run"
 	"github.com/arif-rachim/ged/internal/ui"
 )
@@ -22,12 +22,9 @@ import (
 
 const maxRunLines = 10000
 
-// task is something that can be run.
-type task struct {
-	name string
-	dir  string
-	args []string
-}
+// task is something that can be run. What each language offers is in
+// internal/langs.
+type task = kit.Task
 
 type (
 	runLinesMsg struct {
@@ -52,15 +49,7 @@ type runState struct {
 // nearest is the closest folder from dir up to the project that has one of
 // the files.
 func (m *Model) nearest(dir string, names ...string) string {
-	for within(m.root, dir) {
-		for _, n := range names {
-			if _, err := os.Stat(filepath.Join(dir, n)); err == nil {
-				return dir
-			}
-		}
-		dir = filepath.Dir(dir)
-	}
-	return ""
+	return kit.Nearest(m.projectView(), dir, names...)
 }
 
 func (m *Model) fileDir() string {
@@ -70,43 +59,28 @@ func (m *Model) fileDir() string {
 	return m.root
 }
 
-// packageManager goes by the lock file, here or further up (workspaces).
-func (m *Model) packageManager(dir string) string {
-	for within(m.root, dir) {
-		for _, x := range [][2]string{{"pnpm-lock.yaml", "pnpm"}, {"yarn.lock", "yarn"}, {"bun.lock", "bun"}, {"bun.lockb", "bun"}, {"package-lock.json", "npm"}} {
-			if _, err := os.Stat(filepath.Join(dir, x[0])); err == nil {
-				return x[1]
-			}
-		}
-		dir = filepath.Dir(dir)
-	}
-	return "npm"
-}
+// project is the open project as the language packages see it.
+func (m *Model) projectView() kit.Project { return projectView{m} }
 
-type packageFile struct {
-	Scripts map[string]string `json:"scripts"`
-	Deps    map[string]any    `json:"dependencies"`
-	DevDeps map[string]any    `json:"devDependencies"`
-}
+type projectView struct{ m *Model }
 
-func readPackage(dir string) (p packageFile) {
-	if data, err := os.ReadFile(filepath.Join(dir, "package.json")); err == nil {
-		_ = json.Unmarshal(data, &p)
-	}
-	return p
-}
+func (p projectView) Root() string { return p.m.root }
 
-func (m *Model) scriptTask(dir, name string) task {
-	pm := m.packageManager(dir)
-	return task{pm + " run " + name, dir, []string{pm, "run", name}}
-}
+// docFile is an open document as the language packages see it.
+type docFile struct{ d *Document }
+
+func (f docFile) Path() string             { return f.d.Abs }
+func (f docFile) LineCount() int           { return f.d.Buf.LineCount() }
+func (f docFile) Line(i int) string        { return f.d.Buf.LineString(i) }
+func (f docFile) Text() string             { return f.d.Buf.Text() }
+func (f docFile) Ancestors(line int) []int { return f.d.ancestors(line) }
 
 // tasks are what the project offers, the things at the cursor first.
 func (m *Model) tasks() []task {
 	var out []task
 	seen := map[string]bool{}
 	add := func(t task) {
-		if key := t.dir + "\x00" + strings.Join(t.args, "\x00"); !seen[key] {
+		if key := t.Dir + "\x00" + strings.Join(t.Args, "\x00"); !seen[key] {
 			seen[key] = true
 			out = append(out, t)
 		}
@@ -118,151 +92,18 @@ func (m *Model) tasks() []task {
 	if t, ok := m.fileTask(d); ok {
 		add(t)
 	}
-	here := m.fileDir()
-	for _, dir := range []string{m.nearest(here, "package.json"), m.root} {
-		if dir == "" {
-			continue
-		}
-		var names []string
-		for n := range readPackage(dir).Scripts {
-			if n != "" && n[0] != '-' {
-				names = append(names, n)
-			}
-		}
-		sort.Strings(names)
-		for _, n := range names {
-			add(m.scriptTask(dir, n))
-		}
-	}
-	for _, dir := range []string{m.nearest(here, "go.mod"), m.root} {
-		if _, err := os.Stat(filepath.Join(dir, "go.mod")); dir != "" && err == nil {
-			add(task{"go test ./...", dir, []string{"go", "test", "./..."}})
-			add(task{"go build ./...", dir, []string{"go", "build", "./..."}})
-		}
-	}
-	if dir := m.nearest(here, "pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "requirements.txt"); dir != "" {
-		add(task{"pytest", dir, []string{m.python(dir), "-m", "pytest"}})
+	for _, t := range langs.ProjectTasks(m.projectView(), m.fileDir()) {
+		add(t)
 	}
 	return out
 }
-
-func (m *Model) python(dir string) string {
-	for within(m.root, dir) {
-		for _, p := range []string{".venv/bin/python", "venv/bin/python", ".venv/Scripts/python.exe", "venv/Scripts/python.exe"} {
-			p = filepath.Join(dir, filepath.FromSlash(p))
-			if _, err := os.Stat(p); err == nil {
-				return p
-			}
-		}
-		dir = filepath.Dir(dir)
-	}
-	if _, err := exec.LookPath("python3"); err != nil {
-		return "python"
-	}
-	return "python3"
-}
-
-var (
-	goTestRe = regexp.MustCompile(`^func ((Test|Benchmark|Fuzz|Example)\w*)\(`)
-	goMainRe = regexp.MustCompile(`^func main\(\)`)
-	jsTestRe = regexp.MustCompile("^\\s*(?:it|test|describe)(?:\\.(?:only|concurrent|sequential))?\\(\\s*(?:'((?:[^'\\\\]|\\\\.)*)'|\"((?:[^\"\\\\]|\\\\.)*)\"|`([^`$]*)`)")
-	pyTestRe = regexp.MustCompile(`^\s*(?:async\s+)?def (test\w*)\(`)
-	pyClsRe  = regexp.MustCompile(`^\s*class (Test\w*)\b`)
-	scriptRe = regexp.MustCompile(`^\s*"([^"\\]+)"\s*:\s*"`)
-)
-
-func isJSTest(p string) bool {
-	b := filepath.Base(p)
-	return strings.Contains(b, ".test.") || strings.Contains(b, ".spec.") || strings.Contains(filepath.ToSlash(p), "/__tests__/")
-}
-
-// jsRunner returns the test program of the package that file is in.
-func (m *Model) jsRunner(file string) (dir string, args []string) {
-	dir = m.nearest(filepath.Dir(file), "package.json")
-	if dir == "" {
-		return "", nil
-	}
-	p := readPackage(dir)
-	has := func(n string) bool { return p.Deps[n] != nil || p.DevDeps[n] != nil }
-	bin := func(n string) string {
-		for up := dir; within(m.root, up); up = filepath.Dir(up) {
-			if b := filepath.Join(up, "node_modules", ".bin", n); lookable(b) {
-				return b
-			}
-		}
-		return n
-	}
-	switch {
-	case has("vitest"):
-		return dir, []string{bin("vitest"), "run"}
-	case has("jest"):
-		return dir, []string{bin("jest")}
-	}
-	return "", nil
-}
-
-func lookable(p string) bool { _, err := exec.LookPath(p); return err == nil }
 
 // taskAt is the test, main function or script that starts on a line.
 func (m *Model) taskAt(d *Document, line int) (task, bool) {
 	if d.Untitled() || line >= d.Buf.LineCount() {
 		return task{}, false
 	}
-	text := d.Buf.LineString(line)
-	dir, base := filepath.Dir(d.Abs), filepath.Base(d.Abs)
-	switch {
-	case base == "package.json":
-		if f := scriptRe.FindStringSubmatch(text); f != nil {
-			for _, n := range m.scriptsOf(d) {
-				if n == f[1] && m.inScripts(d, line) {
-					return m.scriptTask(dir, n), true
-				}
-			}
-		}
-	case strings.HasSuffix(base, "_test.go"):
-		if f := goTestRe.FindStringSubmatch(text); f != nil && f[1] != "TestMain" {
-			args := []string{"go", "test", "-v", "-run", "^" + f[1] + "$", "."}
-			if f[2] == "Benchmark" {
-				args = []string{"go", "test", "-run", "^$", "-bench", "^" + f[1] + "$", "."}
-			}
-			return task{f[1], dir, args}, true
-		}
-	case strings.HasSuffix(base, ".go"):
-		if goMainRe.MatchString(text) && strings.Contains(d.Buf.Text(), "package main") {
-			return task{"go run .", dir, []string{"go", "run", "."}}, true
-		}
-	case isJSTest(d.Abs):
-		if f := jsTestRe.FindStringSubmatch(text); f != nil {
-			if root, args := m.jsRunner(d.Abs); root != "" {
-				name := f[1] + f[2] + f[3]
-				return task{name, root, append(args, relPath(root, d.Abs), "-t", regexp.QuoteMeta(name))}, true
-			}
-		}
-	case strings.HasSuffix(base, ".py"):
-		f := pyTestRe.FindStringSubmatch(text)
-		if f == nil {
-			f = pyClsRe.FindStringSubmatch(text)
-		}
-		if f == nil || !(strings.HasPrefix(base, "test_") || strings.HasSuffix(base, "_test.py")) {
-			return task{}, false
-		}
-		root := m.pythonRoot(dir)
-		id := filepath.ToSlash(relPath(root, d.Abs))
-		for _, l := range d.ancestors(line) {
-			if c := pyClsRe.FindStringSubmatch(d.Buf.LineString(l)); c != nil {
-				id += "::" + c[1]
-			}
-		}
-		return task{f[1], root, []string{m.python(dir), "-m", "pytest", id + "::" + f[1]}}, true
-	}
-	return task{}, false
-}
-
-func (m *Model) pythonRoot(dir string) string {
-	if r := m.nearest(dir, "pyproject.toml", "pytest.ini", "setup.py", "setup.cfg", "requirements.txt"); r != "" {
-		return r
-	}
-	return m.root
+	return langs.TaskAt(m.projectView(), docFile{d}, line)
 }
 
 // fileTask runs all tests of a file.
@@ -270,38 +111,7 @@ func (m *Model) fileTask(d *Document) (task, bool) {
 	if d.Untitled() {
 		return task{}, false
 	}
-	dir, base := filepath.Dir(d.Abs), filepath.Base(d.Abs)
-	switch {
-	case strings.HasSuffix(base, "_test.go"):
-		return task{"go test (this folder)", dir, []string{"go", "test", "."}}, true
-	case isJSTest(d.Abs):
-		if root, args := m.jsRunner(d.Abs); root != "" {
-			return task{base, root, append(args, relPath(root, d.Abs))}, true
-		}
-	case strings.HasPrefix(base, "test_") && strings.HasSuffix(base, ".py"):
-		root := m.pythonRoot(dir)
-		return task{base, root, []string{m.python(dir), "-m", "pytest", filepath.ToSlash(relPath(root, d.Abs))}}, true
-	}
-	return task{}, false
-}
-
-// scriptsOf reads the names from the text in the editor.
-func (m *Model) scriptsOf(d *Document) []string {
-	var p packageFile
-	_ = json.Unmarshal([]byte(d.Buf.Text()), &p)
-	var out []string
-	for n := range p.Scripts {
-		if n != "" && n[0] != '-' {
-			out = append(out, n)
-		}
-	}
-	return out
-}
-
-// inScripts reports whether a line of package.json is inside "scripts".
-func (m *Model) inScripts(d *Document, line int) bool {
-	a := d.ancestors(line)
-	return len(a) == 2 && strings.HasPrefix(strings.TrimSpace(d.Buf.LineString(a[1])), `"scripts"`)
+	return langs.FileTask(m.projectView(), docFile{d})
 }
 
 // runMark reports lines with a run button.
@@ -309,8 +119,7 @@ func (m *Model) runMark(d *Document, line int) bool {
 	if d.Untitled() || line >= d.Buf.LineCount() {
 		return false
 	}
-	base := filepath.Base(d.Abs)
-	if base != "package.json" && !strings.HasSuffix(base, ".go") && !strings.HasSuffix(base, ".py") && !isJSTest(d.Abs) {
+	if !langs.RunMarks(d.Abs) {
 		return false
 	}
 	key := runMarkKey{d.Buf.Version(), d.Abs}
@@ -349,14 +158,14 @@ func (m *Model) pickTask() {
 	p.query = func(q string, _ int) {
 		var items []ui.Item
 		for _, t := range list {
-			if !strings.Contains(strings.ToLower(t.name), strings.ToLower(q)) {
+			if !strings.Contains(strings.ToLower(t.Name), strings.ToLower(q)) {
 				continue
 			}
-			dir := relPath(m.root, t.dir)
+			dir := relPath(m.root, t.Dir)
 			if dir == "." {
 				dir = ""
 			}
-			items = append(items, ui.Item{Badge: "▶", Label: t.name, Detail: dir, Data: t})
+			items = append(items, ui.Item{Badge: "▶", Label: t.Name, Detail: dir, Data: t})
 		}
 		p.list.SetItems(items)
 	}
@@ -406,7 +215,7 @@ func (m *Model) startTask(t task) {
 	if r.proc != nil { // a dev server: the new one may need its port
 		r.next = &t
 		r.proc.Stop()
-		m.setStatus("Stopping " + r.last.name + " first…")
+		m.setStatus("Stopping " + r.last.Name + " first…")
 		return
 	}
 	m.saveAll()
@@ -414,8 +223,8 @@ func (m *Model) startTask(t task) {
 	id := r.id
 	r.last = &t
 	r.started = m.now()
-	p := &panel{title: "Run: " + t.name, focused: true, info: "running…"}
-	p.list.SetItems([]ui.Item{{Label: "$ " + strings.Join(t.args, " "), Detail: relPath(m.root, t.dir)}})
+	p := &panel{title: "Run: " + t.Name, focused: true, info: "running…"}
+	p.list.SetItems([]ui.Item{{Label: "$ " + strings.Join(t.Args, " "), Detail: relPath(m.root, t.Dir)}})
 	p.accept = func(it *ui.Item) {
 		if f, ok := it.Data.(resultTarget); ok {
 			m.jumpTo(f)
@@ -431,13 +240,13 @@ func (m *Model) startTask(t task) {
 	r.panel, m.panel = p, p
 	m.focus = focusPanel
 	m.tree.focused = false
-	proc, err := run.Start(t.dir, t.args,
+	proc, err := run.Start(t.Dir, t.Args,
 		func(l []string) { m.send(runLinesMsg{id, l}) },
 		func(err error) { m.send(runExitMsg{id, err}) })
 	if err != nil {
 		p.info = "not started"
 		if errors.Is(err, exec.ErrNotFound) {
-			err = errors.New(t.args[0] + " is not installed")
+			err = errors.New(t.Args[0] + " is not installed")
 		}
 		m.setError(err.Error())
 		return
@@ -465,7 +274,7 @@ func (m *Model) onRunLines(msg runLinesMsg) {
 	follow := l.Sel >= len(l.Items)-1
 	for _, s := range msg.lines {
 		it := ui.Item{Label: s}
-		if t, ok := fileInLine(s, r.last.dir, m.root); ok {
+		if t, ok := fileInLine(s, r.last.Dir, m.root); ok {
 			it.Data = t
 		}
 		l.Items = append(l.Items, it)
@@ -504,9 +313,9 @@ func (m *Model) onRunExit(msg runExitMsg) {
 		return
 	}
 	if !stopped && msg.err != nil {
-		m.setError(r.last.name + " failed")
+		m.setError(r.last.Name + " failed")
 	} else {
-		m.setStatus(r.last.name + ": " + r.panel.info)
+		m.setStatus(r.last.Name + ": " + r.panel.info)
 	}
 }
 
@@ -547,7 +356,7 @@ func fileInLine(s, dir, root string) (resultTarget, bool) {
 // runItems offer what starts on a line in its context menu.
 func (m *Model) runItems(d *Document, line int) []menuItem {
 	if t, ok := m.taskAt(d, line); ok {
-		return []menuItem{{label: "Run " + shorten(t.name, 30), run: func() { m.startTask(t) }}}
+		return []menuItem{{label: "Run " + shorten(t.Name, 30), run: func() { m.startTask(t) }}}
 	}
 	return nil
 }

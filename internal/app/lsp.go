@@ -17,6 +17,7 @@ import (
 
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/config"
+	"github.com/arif-rachim/ged/internal/langs"
 	"github.com/arif-rachim/ged/internal/lsp"
 	"github.com/arif-rachim/ged/internal/ui"
 	"github.com/arif-rachim/ged/internal/view"
@@ -65,7 +66,7 @@ type lspNotifyMsg struct{ n lsp.Notification }
 type lspFlushMsg struct{}
 
 func (m *Model) initLSP() {
-	specs := lsp.Specs(m.cfg)
+	specs := langs.Specs(m.cfg)
 	m.lsp = &lspState{
 		specs:    specs,
 		pending:  map[*Document]map[lsp.Encoding][]lsp.ContentChange{},
@@ -1000,13 +1001,10 @@ func (m *Model) refreshCallItem(p *panel, n *callNode) {
 // CheckServers prints, per language, the server binary found (or how to
 // install one) and its version.
 func CheckServers(w io.Writer, cfg *config.Config) {
-	specs := lsp.Specs(cfg)
-	order := []struct{ name, langs string }{
-		{"typescript", "JS/JSX/TS/TSX"}, {"python", "Python"}, {"json", "JSON"}, {"css", "CSS/SCSS"}, {"html", "HTML"}, {"yaml", "YAML"},
-		{"go", "Go"}, {"bash", "Bash"}, {"markdown", "Markdown"}, {"tailwind", "Tailwind CSS"},
-	}
-	for _, o := range order {
-		s := specs[o.name]
+	specs := langs.Specs(cfg)
+	for _, def := range langs.Servers() {
+		o := struct{ langs string }{def.Short}
+		s := specs[def.Name]
 		if s == nil {
 			fmt.Fprintf(w, "%-14s disabled in config\n", o.langs)
 			continue

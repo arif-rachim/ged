@@ -140,7 +140,7 @@ func (m *Model) newline() {
 	if before != "" {
 		last := before[len(before)-1]
 		if last == '{' || last == '[' || last == '(' ||
-			(last == ':' && (d.Lang == lang.Python || d.Lang == lang.YAML)) {
+			(last == ':' && d.Lang.ColonBlock) {
 			extra = d.Indent.Unit()
 		}
 	}
@@ -376,15 +376,7 @@ func (m *Model) duplicateLine() {
 	b.Checkpoint()
 }
 
-func lineComment(l *lang.Language) string {
-	switch l {
-	case lang.Python, lang.YAML, lang.Bash, lang.Makefile, lang.Env:
-		return "#"
-	case lang.JavaScript, lang.JSX, lang.TypeScript, lang.TSX, lang.Go, lang.JSONC, lang.SCSS:
-		return "//"
-	}
-	return ""
-}
+func lineComment(l *lang.Language) string { return l.Comment }
 
 func (m *Model) toggleComment() {
 	d := m.doc()

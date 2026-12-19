@@ -16,6 +16,9 @@ import (
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/diff"
 	"github.com/arif-rachim/ged/internal/lang"
+	"github.com/arif-rachim/ged/internal/langs"
+	"github.com/arif-rachim/ged/internal/langs/javascript"
+	"github.com/arif-rachim/ged/internal/langs/kit"
 	"github.com/arif-rachim/ged/internal/lsp"
 )
 
@@ -33,86 +36,35 @@ type formattedMsg struct {
 	save    bool // save the file afterwards
 }
 
-// tool is a program that reads a file on stdin.
-type tool struct {
-	name string
-	args []string
-	dir  string
-}
-
-// localBin finds a program installed in the project, from the file's folder
-// up to the project root.
-func (m *Model) localBin(file string, rel ...string) (bin, dir string) {
-	for dir := filepath.Dir(file); ; dir = filepath.Dir(dir) {
-		if dir != m.root && !strings.HasPrefix(dir, m.root+string(filepath.Separator)) {
-			return "", ""
-		}
-		if p, err := exec.LookPath(filepath.Join(append([]string{dir}, rel...)...)); err == nil {
-			return p, dir
-		}
-		if dir == m.root || dir == filepath.Dir(dir) {
-			return "", ""
-		}
-	}
-}
+// tool is a program that reads a file on stdin. Which ones a language uses
+// is in internal/langs.
+type tool = kit.Tool
 
 // formatTool picks the formatter program for d; nil when there is none.
 func (m *Model) formatTool(d *Document) *tool {
-	onPath := func(name string, args ...string) *tool {
-		if p, err := exec.LookPath(name); err == nil {
-			return &tool{name, append([]string{p}, args...), filepath.Dir(d.Abs)}
-		}
-		return nil
+	server := false
+	if d.Lang == lang.Go {
+		server = m.primary(d) != nil
 	}
-	switch d.Lang {
-	case lang.JavaScript, lang.JSX, lang.TypeScript, lang.TSX, lang.JSON, lang.JSONC, lang.CSS, lang.SCSS, lang.HTML, lang.Markdown, lang.YAML:
-		if p, dir := m.localBin(d.Abs, "node_modules", ".bin", "prettier"); p != "" {
-			return &tool{"Prettier", []string{p, "--stdin-filepath", d.Abs}, dir}
-		}
-	case lang.Python:
-		for _, n := range []string{"ruff", "black"} {
-			args := map[string][]string{"ruff": {"format", "--stdin-filename", d.Abs, "-"}, "black": {"-q", "--stdin-filename", d.Abs, "-"}}[n]
-			for _, venv := range []string{".venv", "venv"} {
-				if p, dir := m.localBin(d.Abs, venv, "bin", n); p != "" {
-					return &tool{n, append([]string{p}, args...), dir}
-				}
-			}
-			if t := onPath(n, args...); t != nil {
-				return t
-			}
-		}
-	case lang.Go:
-		if m.primary(d) == nil {
-			return onPath("gofmt")
-		}
-	case lang.Bash:
-		return onPath("shfmt", "--filename", d.Abs)
-	}
-	return nil
+	return langs.Formatter(kit.FormatContext{Project: m.projectView(), File: d.Abs, Lang: d.Lang, Server: server})
 }
 
 func (m *Model) eslintTool(d *Document) *tool {
-	switch d.Lang {
-	case lang.JavaScript, lang.JSX, lang.TypeScript, lang.TSX:
-		if p, dir := m.localBin(d.Abs, "node_modules", ".bin", "eslint"); p != "" {
-			return &tool{"ESLint", []string{p, "--stdin", "--stdin-filename", d.Abs, "--fix-dry-run", "--format", "json"}, dir}
-		}
-	}
-	return nil
+	return javascript.ESLint(m.projectView(), d.Abs, d.Lang)
 }
 
-func (t *tool) run(ctx context.Context, text string) (string, error) {
-	cmd := exec.CommandContext(ctx, t.args[0], t.args[1:]...)
-	cmd.Dir = t.dir
+func runTool(ctx context.Context, t *tool, text string) (string, error) {
+	cmd := exec.CommandContext(ctx, t.Args[0], t.Args[1:]...)
+	cmd.Dir = t.Dir
 	cmd.Stdin = strings.NewReader(text)
 	cmd.WaitDelay = time.Second
 	var out, errOut bytes.Buffer
 	cmd.Stdout, cmd.Stderr = &out, &errOut
 	err := cmd.Run()
 	if ctx.Err() != nil {
-		return "", errors.New(t.name + " took too long")
+		return "", errors.New(t.Name + " took too long")
 	}
-	if t.name == "ESLint" {
+	if t.Name == "ESLint" {
 		// It exits with 1 when problems remain; the answer is still good.
 		var res []struct {
 			Output *string `json:"output"`
@@ -121,7 +73,7 @@ func (t *tool) run(ctx context.Context, text string) (string, error) {
 			if err == nil {
 				return text, nil
 			}
-			return "", errors.New(t.name + ": " + firstLine(strings.TrimSpace(errOut.String())))
+			return "", errors.New(t.Name + ": " + firstLine(strings.TrimSpace(errOut.String())))
 		}
 		if res[0].Output == nil {
 			return text, nil
@@ -133,10 +85,10 @@ func (t *tool) run(ctx context.Context, text string) (string, error) {
 		if what == "" {
 			what = err.Error()
 		}
-		return "", errors.New(t.name + ": " + what)
+		return "", errors.New(t.Name + ": " + what)
 	}
 	if out.Len() == 0 && strings.TrimSpace(text) != "" {
-		return "", errors.New(t.name + " returned nothing")
+		return "", errors.New(t.Name + " returned nothing")
 	}
 	return strings.ReplaceAll(out.String(), "\r\n", "\n"), nil
 }
@@ -163,7 +115,7 @@ func (m *Model) reformat() {
 	}
 	t, c := m.formatTool(d), m.formatServer(d)
 	if t == nil && c == nil {
-		m.setStatus("No formatter for " + d.Lang.Name + formatterHint(d.Lang))
+		m.setStatus("No formatter for " + d.Lang.Name + langs.FormatHint(d.Lang))
 		return
 	}
 	var ts []*tool
@@ -172,18 +124,6 @@ func (m *Model) reformat() {
 	}
 	m.setStatus("Reformatting…")
 	m.runFormat(d, ts, c, nil, false)
-}
-
-func formatterHint(l *lang.Language) string {
-	switch l {
-	case lang.Python:
-		return ": install ruff or black"
-	case lang.Bash:
-		return ": install shfmt"
-	case lang.Text, lang.Env, lang.XML:
-		return ""
-	}
-	return ": install Prettier in the project or a language server"
 }
 
 // formatServer is the language server if it can format whole files.
@@ -255,12 +195,12 @@ func (m *Model) runFormat(d *Document, ts []*tool, c *lsp.Client, r *lsp.Range, 
 			how = append(how, filepath.Base(c.Command[0]))
 		}
 		for _, t := range ts {
-			out, err := t.run(ctx, text)
+			out, err := runTool(ctx, t, text)
 			if err != nil {
 				msg.err = err
 				return msg
 			}
-			text, how = out, append(how, t.name)
+			text, how = out, append(how, t.Name)
 		}
 		msg.text, msg.how = text, strings.Join(how, " and ")
 		return msg

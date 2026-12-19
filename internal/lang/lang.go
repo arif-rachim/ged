@@ -19,31 +19,38 @@ type Language struct {
 	// Indent defaults.
 	TabWidth int
 	UseTabs  bool
-	// Server is the key into the language-server table ("typescript" for
-	// JS/TS, etc.). Empty for none.
+	// Server is the name of its language server ("typescript" for JS/TS,
+	// etc.; see internal/langs). Empty for none.
 	Server string
+	// Comment starts a line comment ("//", "#"); empty for none.
+	Comment string
+	// Code: it has functions, variables and classes (word completion, text
+	// usages).
+	Code bool
+	// ColonBlock: a line ending in ":" opens an indented block.
+	ColonBlock bool
 }
 
 var (
-	JavaScript = &Language{ID: "javascript", Name: "JavaScript", LSPID: "javascript", Lexer: "javascript", TabWidth: 2, Server: "typescript"}
-	JSX        = &Language{ID: "javascriptreact", Name: "JSX", LSPID: "javascriptreact", Lexer: "react", TabWidth: 2, Server: "typescript"}
-	TypeScript = &Language{ID: "typescript", Name: "TypeScript", LSPID: "typescript", Lexer: "typescript", TabWidth: 2, Server: "typescript"}
-	TSX        = &Language{ID: "typescriptreact", Name: "TSX", LSPID: "typescriptreact", Lexer: "tsx", TabWidth: 2, Server: "typescript"}
+	JavaScript = &Language{ID: "javascript", Name: "JavaScript", LSPID: "javascript", Lexer: "javascript", TabWidth: 2, Server: "typescript", Comment: "//", Code: true}
+	JSX        = &Language{ID: "javascriptreact", Name: "JSX", LSPID: "javascriptreact", Lexer: "react", TabWidth: 2, Server: "typescript", Comment: "//", Code: true}
+	TypeScript = &Language{ID: "typescript", Name: "TypeScript", LSPID: "typescript", Lexer: "typescript", TabWidth: 2, Server: "typescript", Comment: "//", Code: true}
+	TSX        = &Language{ID: "typescriptreact", Name: "TSX", LSPID: "typescriptreact", Lexer: "tsx", TabWidth: 2, Server: "typescript", Comment: "//", Code: true}
 	JSON       = &Language{ID: "json", Name: "JSON", LSPID: "json", Lexer: "json", TabWidth: 2, Server: "json"}
-	JSONC      = &Language{ID: "jsonc", Name: "JSONC", LSPID: "jsonc", Lexer: "json", TabWidth: 2, Server: "json"}
-	Python     = &Language{ID: "python", Name: "Python", LSPID: "python", Lexer: "python", TabWidth: 4, Server: "python"}
-	YAML       = &Language{ID: "yaml", Name: "YAML", LSPID: "yaml", Lexer: "yaml", TabWidth: 2, Server: "yaml"}
-	Go         = &Language{ID: "go", Name: "Go", LSPID: "go", Lexer: "go", TabWidth: 4, UseTabs: true, Server: "go"}
+	JSONC      = &Language{ID: "jsonc", Name: "JSONC", LSPID: "jsonc", Lexer: "json", TabWidth: 2, Server: "json", Comment: "//"}
+	Python     = &Language{ID: "python", Name: "Python", LSPID: "python", Lexer: "python", TabWidth: 4, Server: "python", Comment: "#", Code: true, ColonBlock: true}
+	YAML       = &Language{ID: "yaml", Name: "YAML", LSPID: "yaml", Lexer: "yaml", TabWidth: 2, Server: "yaml", Comment: "#", ColonBlock: true}
+	Go         = &Language{ID: "go", Name: "Go", LSPID: "go", Lexer: "go", TabWidth: 4, UseTabs: true, Server: "go", Comment: "//", Code: true}
 	GoMod      = &Language{ID: "gomod", Name: "go.mod", LSPID: "go.mod", Lexer: "go", TabWidth: 4, UseTabs: true, Server: "go"}
 	GoSum      = &Language{ID: "gosum", Name: "go.sum", LSPID: "go.sum", Lexer: "plaintext", TabWidth: 4, UseTabs: true}
-	Bash       = &Language{ID: "bash", Name: "Bash", LSPID: "shellscript", Lexer: "bash", TabWidth: 2, Server: "bash"}
+	Bash       = &Language{ID: "bash", Name: "Bash", LSPID: "shellscript", Lexer: "bash", TabWidth: 2, Server: "bash", Comment: "#", Code: true}
 	Markdown   = &Language{ID: "markdown", Name: "Markdown", LSPID: "markdown", Lexer: "markdown", TabWidth: 2, Server: "markdown"}
 	CSS        = &Language{ID: "css", Name: "CSS", LSPID: "css", Lexer: "css", TabWidth: 2, Server: "css"}
-	SCSS       = &Language{ID: "scss", Name: "SCSS", LSPID: "scss", Lexer: "scss", TabWidth: 2, Server: "css"}
+	SCSS       = &Language{ID: "scss", Name: "SCSS", LSPID: "scss", Lexer: "scss", TabWidth: 2, Server: "css", Comment: "//"}
 	HTML       = &Language{ID: "html", Name: "HTML", LSPID: "html", Lexer: "html", TabWidth: 2, Server: "html"}
 	XML        = &Language{ID: "xml", Name: "XML", LSPID: "xml", Lexer: "xml", TabWidth: 2}
-	Env        = &Language{ID: "dotenv", Name: "Env", LSPID: "dotenv", Lexer: "ini", TabWidth: 2}
-	Makefile   = &Language{ID: "makefile", Name: "Makefile", LSPID: "makefile", Lexer: "makefile", TabWidth: 4, UseTabs: true}
+	Env        = &Language{ID: "dotenv", Name: "Env", LSPID: "dotenv", Lexer: "ini", TabWidth: 2, Comment: "#"}
+	Makefile   = &Language{ID: "makefile", Name: "Makefile", LSPID: "makefile", Lexer: "makefile", TabWidth: 4, UseTabs: true, Comment: "#"}
 	Text       = &Language{ID: "text", Name: "Text", LSPID: "plaintext", Lexer: "plaintext", TabWidth: 4}
 )
 
