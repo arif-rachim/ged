@@ -243,3 +243,17 @@ both).
 - Other refactorings (extract, move, code actions) are not supported.
 - `workspaceSymbol/resolve` is declared but not used: a symbol without a
   range opens at the top of its file.
+
+## Full build: Python, Node.js and language servers inside ged
+
+- `internal/bundle` unpacks an embedded payload on first start and appends
+  its folders to PATH; `cmd/ged` calls it before anything looks for a
+  server. `ged --version` lists the bundled versions.
+- `scripts/bundle.sh <goos> <goarch>` builds `ged-full`; the Release
+  workflow builds it for the six targets as `ged-full_<tag>_<os>_<arch>`.
+- Checked: linux/amd64 full binary is 168 MB (payload 158 MB, ~560 MB
+  unpacked, ~5 s first start). With PATH limited to the bundle plus Go,
+  every LSP integration test passes (TypeScript, Python, Go, YAML, Bash,
+  Markdown, Tailwind) and `go test ./internal/app/` passes. windows/amd64
+  cross-builds (149 MB) but was not run on Windows; macOS was not built here.
+

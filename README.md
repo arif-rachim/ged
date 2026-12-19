@@ -48,6 +48,14 @@ Or download a binary for Linux, macOS or Windows from the [Releases page](https:
 
 Go 1.26+ is needed only when installing with `go install`.
 
+### The full build: everything in one file
+
+Each release also has a **`ged-full`** archive per platform. Its single `ged` binary carries Python 3.14, Node.js 26 and the language servers (TypeScript, Python, JSON, CSS, HTML, YAML, Bash, Markdown, Tailwind CSS, Go's gopls) plus ruff, so code intelligence works out of the box on a machine with nothing installed. It is about 150 MB.
+
+On its first start it unpacks them once into `~/.local/share/ged/bundle/` (a few seconds) and puts them at the end of `PATH` for ged and every program it starts: the terminal, Run and the tests see the bundled `python3`, `node` and `npm` too. Anything you installed yourself still wins, and so does a project's `.venv`. `ged --version` lists what is bundled. Go still needs its own toolchain for gopls to understand a project.
+
+Build one yourself with `scripts/bundle.sh <goos> <goarch>` (needs Go, Node.js with npm, curl, tar, unzip; cross-building works).
+
 ## Quick start
 
 ```sh
@@ -258,6 +266,6 @@ git tag v0.1.0
 git push origin v0.1.0
 ```
 
-The Release workflow (`.github/workflows/release.yml`) runs the tests, builds ged for Linux, macOS and Windows (amd64 and arm64) with the tag as the version shown by `ged --version`, and publishes the archives plus `checksums.txt` as a GitHub Release with generated notes. A tag with a dash, such as `v0.2.0-beta.1`, becomes a pre-release.
+The Release workflow (`.github/workflows/release.yml`) runs the tests, builds ged for Linux, macOS and Windows (amd64 and arm64) with the tag as the version shown by `ged --version`, builds the full ged with Python, Node.js and the language servers inside (`ged-full_*`), and publishes the archives plus `checksums.txt` as a GitHub Release with generated notes. A tag with a dash, such as `v0.2.0-beta.1`, becomes a pre-release.
 
 Creating the release on GitHub's "Draft a new release" page with a new tag works too: the workflow then attaches the files to that release instead of making a second one.
