@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -111,11 +112,15 @@ func TestSuggestionsRealServers(t *testing.T) {
 		{"css", "vscode-css-language-server", "a.css:2", "a {\n  colr: red;\n}\n", "Rename to 'color'", "a {\n  color: red;\n}\n"},
 		{"scss", "vscode-css-language-server", "a.scss:2", "a {\n  b { colr: red; }\n}\n", "Rename to 'color'", "a {\n  b { color: red; }\n}\n"},
 		{"yaml", "yaml-language-server", "a.yaml:2", "c: [1, 2\na: 3\n", "Add missing ']'", "c: [1, 2]\na: 3\n"},
+		{"ts property", "tsgo", "c.ts:3:22", "class A { x = 1 }\nconst a = new A()\nexport const b = a.y\n", "Declare property 'y' in A", "class A { y: any; x = 1 }\nconst a = new A()\nexport const b = a.y\n"},
+		{"python attribute", "basedpyright-langserver", "b.py:5:22", "class A:\n    def __init__(self):\n        self.x = 1\n    def f(self):\n        return self.y\n", "Add attribute 'y' to class A",
+			"class A:\n    def __init__(self):\n        self.x = 1\n        self.y = None\n    def f(self):\n        return self.y\n"},
+		{"python import", "basedpyright-langserver", "c.py:1:8", "print(format_money(1))\n", "from helpers import format_money", "from helpers import format_money\n\n\nprint(format_money(1))\n"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			path := serverPath(t, c.bin)
 			file, _, _ := strings.Cut(c.at, ":")
-			s := Start(t, Options{Files: map[string]string{file: c.text, "tsconfig.json": tsconfig}, Args: []string{c.at}, Env: []string{"PATH=" + path}})
+			s := Start(t, Options{Files: map[string]string{file: c.text, "tsconfig.json": tsconfig, "helpers.py": "def format_money(n):\n    return str(n)\n"}, Args: []string{c.at}, Env: []string{"PATH=" + path}})
 			s.waitActive(file)
 			s.WaitFor("Alt+Enter: " + c.hint)
 			s.Press("alt+enter")
@@ -151,4 +156,48 @@ func TestAutoImportRealServer(t *testing.T) {
 	s.WaitMatch(`formatMoney.*util`)
 	s.Press("tab")
 	s.WaitFor(`import { formatMoney } from "./util"`)
+}
+
+// An import Python cannot find offers to install its package, once.
+func TestSuggestionPythonPackage(t *testing.T) {
+	path := serverPath(t, "basedpyright-langserver")
+	old := waitTimeout
+	waitTimeout = 45 * time.Second
+	t.Cleanup(func() { waitTimeout = old })
+	s := Start(t, Options{Files: map[string]string{"a.py": "import skimage\nskimage.x\n"}, Args: []string{"a.py:1:8"}, Env: []string{"PATH=" + path}})
+	s.waitActive("a.py")
+	s.WaitFor("Alt+Enter: Install package scikit-image")
+	s.Press("alt+enter")
+	s.WaitMatch(`(?m)│ +Install package scikit-image.*│`)
+	if n := len(regexp.MustCompile(`│ +Install package`).FindAllString(s.Screen(), -1)); n != 1 {
+		t.Fatalf("offered twice:\n%s", s.Screen())
+	}
+}
+
+// Next to tsgo, TypeScript's own server offers its refactorings.
+func TestTypeScriptRefactorsNextToTsgo(t *testing.T) {
+	path := serverPath(t, "tsgo")
+	tsls, err := exec.LookPath("typescript-language-server")
+	if err != nil {
+		t.Skip("no typescript-language-server")
+	}
+	path = filepath.Dir(tsls) + string(os.PathListSeparator) + path
+	old := waitTimeout
+	waitTimeout = 45 * time.Second
+	t.Cleanup(func() { waitTimeout = old })
+	s := Start(t, Options{Files: map[string]string{
+		"tsconfig.json": `{"compilerOptions":{"strict":true},"include":["*"]}`,
+		"a.ts":          "export function add(a: number, b: number) { return a + b }\n",
+	}, Args: []string{"a.ts:1:17"}, Env: []string{"PATH=" + path}})
+	s.waitActive("a.ts")
+	s.WaitFor("tsgo+typescript-language-server")
+	for range 20 { // tsserver may still be reading the project
+		s.Press("esc", "alt+enter")
+		time.Sleep(time.Second)
+		if strings.Contains(s.Screen(), "Infer function return type") {
+			break
+		}
+	}
+	s.WaitMatch(`(?m)│ +Infer function return type.*│`)
+	s.WaitFor("Move to a new file")
 }

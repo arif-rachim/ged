@@ -82,6 +82,8 @@ var Support = &kit.Support{
 			Short:     "Tailwind CSS",
 			Commands:  [][]string{{"tailwindcss-language-server", "--stdio"}},
 			Secondary: true,
+			Also:      []string{"html", "javascriptreact", "typescriptreact", "javascript", "typescript", "css", "scss"},
+			RootFor:   lsp.TailwindRoot,
 			Install:   "npm i -g @tailwindcss/language-server",
 			Packages:  lsp.Packages{Npm: []string{"@tailwindcss/language-server"}},
 			Settings: map[string]any{"tailwindCSS": map[string]any{

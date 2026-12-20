@@ -34,6 +34,8 @@ type Client struct {
 	settings map[string]any
 	notify   func(Notification)
 	applyFn  func(c *Client, label string, we WorkspaceEdit) bool
+	// OnlyActions: see StartOptions.
+	OnlyActions []string
 
 	ServerName    string
 	ServerVersion string
@@ -53,6 +55,9 @@ type StartOptions struct {
 	// ApplyEdit makes a change the server asks for and reports success.
 	ApplyEdit func(c *Client, label string, we WorkspaceEdit) bool
 	Stderr    io.Writer
+	// OnlyActions: the server is only asked for code actions of these
+	// kinds; its other features and its problems are ignored.
+	OnlyActions []string
 }
 
 // Start launches the server and performs initialize/initialized.
@@ -74,7 +79,7 @@ func Start(ctx context.Context, o StartOptions) (*Client, error) {
 	if err := cmd.Start(); err != nil {
 		return nil, err
 	}
-	c := &Client{Name: o.Name, Root: o.Root, Command: o.Command, cmd: cmd, settings: o.Settings, notify: o.Notify, applyFn: o.ApplyEdit, open: map[string]int{}, Encoding: UTF16}
+	c := &Client{Name: o.Name, Root: o.Root, Command: o.Command, cmd: cmd, settings: o.Settings, notify: o.Notify, OnlyActions: o.OnlyActions, applyFn: o.ApplyEdit, open: map[string]int{}, Encoding: UTF16}
 	c.conn = NewConn(stdout, stdin, c.handle)
 	go func() { _ = cmd.Wait() }()
 	if err := c.initialize(ctx, o.InitOptions); err != nil {
@@ -113,6 +118,16 @@ func (c *Client) initialize(ctx context.Context, initOpts any) error {
 		return err
 	}
 	c.caps = res.Capabilities
+	if len(c.OnlyActions) > 0 {
+		// Keep what syncing the text needs, and the actions.
+		kept := map[string]json.RawMessage{}
+		for _, k := range []string{"textDocumentSync", "positionEncoding", "codeActionProvider"} {
+			if v, ok := c.caps[k]; ok {
+				kept[k] = v
+			}
+		}
+		c.caps = kept
+	}
 	if res.ServerInfo != nil {
 		c.ServerName, c.ServerVersion = res.ServerInfo.Name, res.ServerInfo.Version
 	}
@@ -217,7 +232,7 @@ func (c *Client) handle(method string, params json.RawMessage, isRequest bool) (
 	case "client/registerCapability", "client/unregisterCapability", "window/workDoneProgress/create":
 		return nil, nil
 	case "workspace/diagnostic/refresh":
-		if c.notify != nil {
+		if c.notify != nil && len(c.OnlyActions) == 0 {
 			c.notify(Notification{Client: c, Method: method})
 		}
 		return nil, nil
@@ -235,6 +250,9 @@ func (c *Client) handle(method string, params json.RawMessage, isRequest bool) (
 		return map[string]any{"applied": ok}, nil
 	}
 	if !isRequest {
+		if len(c.OnlyActions) > 0 && method != "window/showMessage" && method != "window/logMessage" {
+			return nil, nil // its problems and progress are not shown
+		}
 		if c.notify != nil {
 			c.notify(Notification{Client: c, Method: method, Params: params})
 		}

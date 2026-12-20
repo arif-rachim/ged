@@ -28,6 +28,7 @@ jobs:
           npm install -g --ignore-scripts --no-audit --no-fund
           @typescript/native-preview basedpyright vscode-langservers-extracted
           yaml-language-server bash-language-server
+          typescript@6 typescript-language-server
       - name: Vet
         run: go vet ./...
       - name: Test

@@ -43,7 +43,7 @@ func TestTasksOfProject(t *testing.T) {
 		"pnpm-lock.yaml":        "",
 		"package.json":          "{\n  \"name\": \"dev\",\n  \"scripts\": {\n    \"dev\": \"vite\",\n    \"build\": \"tsc\"\n  },\n  \"devDependencies\": {\n    \"vitest\": \"1\"\n  }\n}\n",
 		"src/a.test.ts":         "describe('math', () => {\n  it(\"adds (1+1)\", () => {\n  })\n})\n",
-		"py/pyproject.toml":     "",
+		"py/pyproject.toml":     "[tool.pytest.ini_options]\n",
 		"py/tests/test_a.py":    "class TestX:\n    def test_one(self):\n        pass\n\ndef helper():\n    pass\n",
 		"go/go.mod":             "module x\n",
 		"go/main.go":            "package main\n\nfunc main() {}\n",

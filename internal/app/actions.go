@@ -53,6 +53,79 @@ func (m *Model) showActions() {
 	m.requestActions(0)
 }
 
+type sourceActionMsg struct {
+	doc     *Document
+	version int
+	what    string
+	action  *serverAction
+	err     error
+}
+
+// optimizeImports sorts the imports and drops the unused ones, by the
+// servers' "organize imports" action (PyCharm's and WebStorm's Ctrl+Alt+O).
+// Ruff is asked before the Python server when both run.
+func (m *Model) optimizeImports() { m.sourceAction("source.organizeImports", "Optimize imports") }
+
+func (m *Model) sourceAction(kind, what string) {
+	d := m.doc()
+	if m.readOnlyGuard(d) {
+		return
+	}
+	var cs []*lsp.Client
+	for _, c := range m.clients(d) {
+		if c.Has("codeActionProvider") {
+			cs = append(cs, c)
+		}
+	}
+	if len(cs) == 0 {
+		if m.needPrimary(d, "actions") != nil {
+			m.setStatus("The " + d.Lang.Name + " language server cannot " + strings.ToLower(what))
+		}
+		return
+	}
+	if len(cs) > 1 && cs[1].Name == "ruff" {
+		cs[0], cs[1] = cs[1], cs[0]
+	}
+	m.flushDoc(d)
+	b := d.Buf
+	last := b.LineCount() - 1
+	ends := make([]lsp.Position, len(cs))
+	for i, c := range cs {
+		ends[i] = lsp.Position{Line: last, Character: lsp.ToLSPChar(b.Line(last), len(b.Line(last)), c.Encoding)}
+	}
+	u, version := uri(d), b.Version()
+	m.cmd(func() tea.Msg {
+		ctx, cancel := m.requestCtx()
+		defer cancel()
+		msg := sourceActionMsg{doc: d, version: version, what: what}
+		for i, c := range cs {
+			as, err := c.SourceActions(ctx, u, lsp.Range{End: ends[i]}, kind)
+			if err != nil {
+				msg.err = err
+				continue
+			}
+			if len(as) > 0 {
+				msg.action = &serverAction{c, as[0]}
+				return msg
+			}
+		}
+		return msg
+	})
+}
+
+func (m *Model) onSourceAction(msg sourceActionMsg) {
+	switch {
+	case msg.doc != m.doc() || msg.version != msg.doc.Buf.Version():
+		return
+	case msg.action != nil:
+		m.runAction(*msg.action)
+	case msg.err != nil:
+		m.setError(msg.what + ": " + msg.err.Error())
+	default:
+		m.setStatus(msg.what + ": nothing to change")
+	}
+}
+
 // requestActions gathers what can be done: for the menu, or only to show
 // the best repair behind the line (hint is then not 0).
 func (m *Model) requestActions(hint int) {
@@ -266,7 +339,8 @@ func (m *Model) onActions(msg lspActionsMsg) {
 func repairRank(title string) int {
 	t := strings.ToLower(title)
 	switch {
-	case strings.HasPrefix(t, "import "), strings.HasPrefix(t, "add import"), strings.HasPrefix(t, "update import"):
+	case strings.HasPrefix(t, "import "), strings.HasPrefix(t, "add import"), strings.HasPrefix(t, "update import"),
+		strings.HasPrefix(t, "from ") && strings.Contains(t, " import "): // Python
 		return 0
 	case strings.HasPrefix(t, "change to "), strings.HasPrefix(t, "rename to "):
 		return 1

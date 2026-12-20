@@ -31,11 +31,12 @@ var Support = &kit.Support{
 			{"typescript-language-server", "--stdio"},
 			{"vtsls", "--stdio"},
 		},
-		RootMarkers: []string{"tsconfig.json", "jsconfig.json", "package.json"},
-		Install:     "npm i -g @typescript/native-preview  (or: npm i -g typescript typescript-language-server)",
-		Packages:    lsp.Packages{Npm: []string{"@typescript/native-preview"}},
-		VersionArgs: []string{"--version"},
-	}},
+		RootMarkers:    rootMarkers,
+		InitOptionsFor: tsserverOptions,
+		Install:        "npm i -g @typescript/native-preview  (or: npm i -g typescript@6 typescript-language-server)",
+		Packages:       lsp.Packages{Npm: []string{"@typescript/native-preview"}},
+		VersionArgs:    []string{"--version"},
+	}, refactorServer},
 	Templates: []kit.TemplateSet{
 		{Key: "jsx", Langs: []*lang.Language{lang.JSX, lang.TSX}, Items: map[string]string{
 			"rfc": "export function ${1:Component}($2) {\n\treturn (\n\t\t$0\n\t);\n}",
@@ -242,4 +243,91 @@ func rel(root, path string) string {
 		return r
 	}
 	return path
+}
+
+// rootMarkers say where a JavaScript or TypeScript project starts.
+var rootMarkers = []string{"tsconfig.json", "jsconfig.json", "package.json"}
+
+// tsLangs are the LSP language IDs of the family.
+var tsLangs = []string{"javascript", "javascriptreact", "typescript", "typescriptreact"}
+
+// refactorServer is TypeScript's own tsserver (typescript-language-server
+// with TypeScript 6), used next to tsgo only for the refactorings tsgo
+// does not offer yet (Extract to function, Convert to template string,
+// Move to a new file, ...). It starts only when a tsserver is found and
+// the file's own server is not this one already.
+var refactorServer = &lsp.Spec{
+	Name:      "typescript-refactor",
+	Title:     "TypeScript refactorings",
+	Short:     "JS/TS refactorings",
+	Commands:  [][]string{{"typescript-language-server", "--stdio"}},
+	Secondary: true,
+	Also:      tsLangs,
+	RootFor: func(file, projectRoot string, _ []string) string {
+		return (&lsp.Spec{RootMarkers: rootMarkers}).FindRoot(file, projectRoot)
+	},
+	OnlyActions:    []string{"refactor"},
+	Install:        "npm i -g typescript-language-server typescript@6",
+	Packages:       lsp.Packages{Npm: []string{"typescript-language-server", "typescript@6"}},
+	VersionArgs:    []string{"--version"},
+	InitOptionsFor: tsserverOptions,
+	CanRun: func(root string, cmd []string) bool {
+		return workspaceTSServer(root) != "" || TSServer(cmd) != ""
+	},
+}
+
+// tsserverOptions tell typescript-language-server where tsserver is when
+// the project has none (TypeScript 7 is a native program without it).
+func tsserverOptions(root string, cmd []string) any {
+	if len(cmd) == 0 || !strings.HasPrefix(filepath.Base(cmd[0]), "typescript-language-server") || workspaceTSServer(root) != "" {
+		return nil
+	}
+	if p := TSServer(cmd); p != "" {
+		return map[string]any{"tsserver": map[string]any{"path": p}}
+	}
+	return nil
+}
+
+// workspaceTSServer is the project's own tsserver.js, or "".
+func workspaceTSServer(root string) string {
+	if root == "" {
+		return ""
+	}
+	p := filepath.Join(root, "node_modules", "typescript", "lib", "tsserver.js")
+	if _, err := os.Stat(p); err != nil {
+		return ""
+	}
+	return p
+}
+
+// TSServer finds a tsserver.js installed with the program cmd[0]: next to
+// it in the same node_modules (ged's own install, a global npm install, the
+// full build's servers folder).
+func TSServer(cmd []string) string {
+	if len(cmd) == 0 {
+		return ""
+	}
+	exe, err := filepath.EvalSymlinks(cmd[0])
+	if err != nil {
+		exe = cmd[0]
+	}
+	rel := filepath.Join("typescript", "lib", "tsserver.js")
+	dir := filepath.Dir(exe)
+	for range 6 {
+		for _, c := range []string{
+			filepath.Join(dir, rel),
+			filepath.Join(dir, "node_modules", rel),
+			filepath.Join(dir, "lib", "node_modules", rel),
+			filepath.Join(dir, "servers", "node_modules", rel),
+		} {
+			if _, err := os.Stat(c); err == nil {
+				return c
+			}
+		}
+		if dir == filepath.Dir(dir) {
+			break
+		}
+		dir = filepath.Dir(dir)
+	}
+	return ""
 }

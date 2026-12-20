@@ -303,10 +303,17 @@ func serverModel(t *testing.T, srv, file string, files map[string]string) (m *Mo
 	}
 	root := t.TempDir()
 	for n, s := range files {
+		os.MkdirAll(filepath.Dir(filepath.Join(root, n)), 0o755)
 		if err := os.WriteFile(filepath.Join(root, n), []byte(s), 0o644); err != nil {
 			t.Fatal(err)
 		}
 	}
+	return serverModelIn(t, srv, root, file)
+}
+
+// serverModelIn opens file of the project in root with a real server.
+func serverModelIn(t *testing.T, srv, root, file string) (m *Model, msgs chan tea.Msg, drain func()) {
+	t.Helper()
 	cfg := config.Default()
 	cfg.BackupDir = t.TempDir()
 	m = New(Options{Root: root, Config: cfg, Files: []OpenRequest{{Path: filepath.Join(root, file)}}})

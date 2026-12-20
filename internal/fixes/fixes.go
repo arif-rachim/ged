@@ -23,9 +23,11 @@ type Problem struct {
 type Fix struct {
 	Title string
 	Edits []lsp.RuneEdit
-	// Install is an npm package; Dev for ones only needed to build.
+	// Install is a package to add: npm's, or Python's when Python is set;
+	// Dev for npm packages only needed to build.
 	Install string
 	Dev     bool
+	Python  bool
 	// Last marks ways to silence the problem rather than repair it.
 	Last bool
 }
@@ -99,7 +101,7 @@ func For(lines []string, lang string, p Problem) []Fix {
 	var out []Fix
 	for _, rule := range []func(text, Problem) []Fix{
 		didYouMean, unused, missingToken, jsonSyntax, yamlSyntax, shellEnd, makeAsync,
-		nullSafe, changeType, emptyBlock, tags, makefileTab, createFunction, install, ignore,
+		nullSafe, changeType, emptyBlock, tags, makefileTab, addMember, createFunction, install, pipInstall, ignore,
 	} {
 		out = append(out, rule(t, p)...)
 	}

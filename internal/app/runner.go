@@ -189,6 +189,12 @@ func (m *Model) runAtCursor() {
 			}
 		}
 	}
+	// Like PyCharm's Ctrl+Shift+F10: the file itself (a script, or all its
+	// tests) when nothing at the cursor runs.
+	if t, ok := m.fileTask(d); ok {
+		m.startTask(t)
+		return
+	}
 	m.pickTask()
 }
 

@@ -253,11 +253,78 @@ features each have one place.
   family, every `Server` defined, template lookup order, format hints);
   the real-server tests moved to `internal/langs/servers_test.go`.
 
+## Python like PyCharm, first batch (after the language packages)
+
+Asked for by Arif ("Python should feel like PyCharm"). From the PyCharm
+audit, priority 1:
+
+- Interpreter: `python.Env` finds `.venv`/`venv` up to the project root,
+  then `$VIRTUAL_ENV`, then `$CONDA_PREFIX`. The server gets it as
+  `python.pythonPath` through the new `Spec.SettingsFor` hook (pyright did
+  not find a `.venv` at all; basedpyright only in the root).
+- basedpyright gets `typeCheckingMode = "standard"` unless the project has
+  `pyrightconfig.json` or `[tool.basedpyright]`/`[tool.pyright]`: its
+  default flags every unused call result.
+- Run: `python file.py` (working folder = the file's folder) for the
+  `__main__` block and for any non-test file; `Ctrl+Shift+F10` runs the
+  file when nothing at the cursor runs; `manage.py runserver`; unittest
+  (`python -m unittest tests.test_x.TestY.test_z`) when neither the
+  environment nor the project config has pytest.
+- Ruff: `ruff server` is a second server for Python files (when `ruff` is
+  on PATH). Secondary servers are now generic (`Spec.Also`,
+  `Spec.RootFor`); Tailwind uses the same hooks.
+- Optimize imports (`Ctrl+Alt+O`, Code menu): the servers'
+  `source.organizeImports` action, Ruff first. Works for TS and Go too.
+- Tests: `internal/langs/python/python_test.go` (venv/env lookup, server
+  settings, scripts, unittest/pytest choice, Django, Ruff root);
+  `internal/app/python_test.go` with real servers (a package only in the
+  activated environment resolves and standard mode is on; Ruff sorts
+  imports on Ctrl+Alt+O).
+
+Not yet (see the audit): debugger, Python console, test results tree,
+docstring stubs, override/implement methods, refactorings beyond the
+server's, go to test, poetry environments outside the project.
+
+## Alt+Enter like WebStorm and PyCharm
+
+An audit with real servers (tsgo, basedpyright) found 10 of 15 common
+WebStorm/PyCharm Alt+Enter cases working. This closes the rest:
+
+- TypeScript refactorings next to tsgo: tsgo (and TypeScript 7) send no
+  refactorings, so `typescript-language-server` with TypeScript 6's
+  tsserver runs beside it as a secondary server that only answers
+  `refactor` code actions (`Spec.OnlyActions`: ged keeps only its
+  text-sync and code-action capabilities and drops its problems). It joins
+  only when a tsserver.js is found (the project's own, or next to the
+  program: ged's install, npm -g, the full build) and the file's own server
+  is not typescript-language-server already (`Spec.CanRun`). Install it
+  from Code menu > Install language servers ("TypeScript refactorings").
+- typescript-language-server as the main server now gets `tsserver.path`
+  when the project has no TypeScript of its own (`Spec.InitOptionsFor`);
+  before, it failed to start.
+- Declare property 'y' in A (TypeScript, class or interface in the same
+  file; the type comes from an assignment, else `any`) and Add attribute
+  'y' to class A (Python: `self.y = None` in `__init__`, which is added
+  when missing), in `internal/fixes/members.go`.
+- Install package for a Python import that is not found: `uv add`,
+  `poetry add` or `pipenv install` by lock file, else pip of the project's
+  Python (`python.InstallTask`). Known module/package name differences
+  (yaml → PyYAML, cv2 → opencv-python, ...) are mapped.
+- The server's `from x import y` counts as an import, so ged's own
+  "Import 'y' from x" is not listed twice.
+- Tests: `internal/fixes/members_test.go`, `internal/langs/javascript`
+  (finding tsserver.js), `python.InstallTask`, and e2e with real servers
+  (`TestSuggestionsRealServers` new cases, `TestSuggestionPythonPackage`,
+  `TestTypeScriptRefactorsNextToTsgo`). CI installs typescript@6 and
+  typescript-language-server.
+
+Not yet: Add method for a call to a missing method, members of classes in
+other files, `tsc --lsp` of TypeScript 7 as a server command.
+
 ## Not done yet (notes)
 
 - Piece table (Phase 5): not started; rune-slice lines are still fast
   enough. Simple auto-indent and bracket pairing from Phase 5 are in.
-- Other refactorings (extract, move, code actions) are not supported.
 - `workspaceSymbol/resolve` is declared but not used: a symbol without a
   range opens at the top of its file.
 

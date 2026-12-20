@@ -82,8 +82,8 @@ func (m *Manager) start(k serverKey, spec *Spec, cmd []string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
 	defer cancel()
 	c, err := Start(ctx, StartOptions{
-		Name: spec.Name, Command: cmd, Root: k.root, InitOptions: spec.InitOptions,
-		Settings: spec.Settings, Notify: m.Notify, ApplyEdit: m.ApplyEdit, Stderr: m.Stderr,
+		Name: spec.Name, Command: cmd, Root: k.root, InitOptions: spec.InitOptionsAt(k.root, cmd), OnlyActions: spec.OnlyActions,
+		Settings: spec.SettingsAt(k.root), Notify: m.Notify, ApplyEdit: m.ApplyEdit, Stderr: m.Stderr,
 	})
 	m.mu.Lock()
 	delete(m.starting, k)

@@ -34,7 +34,7 @@ var shortcutSections = []shortcutSection{
 	{"Navigation", []string{"search-everywhere", "goto-file", "goto-class", "goto-symbol", "file-structure",
 		"command-palette", "nav-back", "nav-forward", "toggle-bookmark", "show-bookmarks", "toggle-libraries"}},
 	{"Code intelligence", []string{"show-actions", "goto-definition", "goto-implementation", "goto-type", "find-usages", "show-callers", "rename-symbol", "hover", "complete",
-		"parameter-info", "reformat", "fix-eslint",
+		"parameter-info", "reformat", "optimize-imports", "fix-eslint",
 		"next-problem", "prev-problem", "show-diagnostics", "show-project-problems", "show-todos", "install-servers", "restart-servers"}},
 	{"Run", []string{"run", "run-at-cursor", "rerun", "stop-task", "show-run"}},
 	{"Git", []string{"git-commit", "git-log", "git-file-log", "git-blame", "git-diff", "show-change", "revert-change", "next-change", "prev-change"}},
