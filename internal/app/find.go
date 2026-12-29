@@ -270,6 +270,7 @@ func (m *Model) openFind(replace bool) {
 		in.Prompt, enter = "Replace: ", "replace with…"
 	}
 	in.Set(f.query)
+	in.SelectAll() // typing or pasting replaces it
 	m.refreshMatches()
 	m.openPrompt(&prompt{
 		input:      in,

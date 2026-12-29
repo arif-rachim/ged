@@ -86,11 +86,12 @@ func (w *Window) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 // next replaces the Model (already shut down) with one for nextRoot.
 func (w *Window) next() tea.Cmd {
 	old := w.m
-	n := New(Options{Root: old.nextRoot, Config: old.cfg, NoServices: !old.services, Now: old.now})
+	n := New(Options{Root: old.nextRoot, Config: old.cfg, NoServices: !old.services, Clipboard: old.clip.sys, Now: old.now})
 	n.syncCmds = old.syncCmds
 	n.width, n.height = old.width, old.height
 	n.kitty, n.kittyKnown = old.kitty, old.kittyKnown
-	n.clipboard, n.blockClip = old.clipboard, old.blockClip
+	n.clipboard, n.blockClip, n.ownClip = old.clipboard, old.blockClip, old.ownClip
+	n.clip.last, n.clip.silent = old.clip.last, old.clip.silent
 	w.gen++
 	w.m = n
 	if w.send != nil {

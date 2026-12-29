@@ -133,18 +133,27 @@ func (m *Model) promptKey(msg tea.KeyPressMsg) {
 	if p.noInput {
 		return
 	}
-	changed, handled := p.input.Handle(msg.Key())
-	if changed && m.statusErr {
-		m.setStatus("")
+	changed, handled := m.inputClipboardKey(&p.input, key)
+	if !handled {
+		changed, handled = p.input.Handle(msg.Key())
 	}
-	if changed && p.onChange != nil {
-		p.onChange(p.input.String())
+	if changed {
+		m.promptChanged(p)
 	}
 	if !handled {
 		// Let global commands (save, quit...) through.
 		if cmd, ok := m.keys.Lookup(key); ok && cmd != "escape" && cmd != "newline" {
 			m.runCommand(cmd)
 		}
+	}
+}
+
+func (m *Model) promptChanged(p *prompt) {
+	if m.statusErr {
+		m.setStatus("")
+	}
+	if p.onChange != nil {
+		p.onChange(p.input.String())
 	}
 }
 
@@ -200,7 +209,10 @@ func (m *Model) pickerKey(msg tea.KeyPressMsg) {
 		m.runCommand(cmd)
 		return
 	}
-	changed, _ := p.input.Handle(msg.Key())
+	changed, handled := m.inputClipboardKey(&p.input, key)
+	if !handled {
+		changed, _ = p.input.Handle(msg.Key())
+	}
 	if changed {
 		p.query(p.input.String(), p.tab)
 	}
@@ -242,6 +254,12 @@ func (m *Model) panelKey(msg tea.KeyPressMsg) bool {
 	case "enter":
 		if it := p.list.Selected(); it != nil && p.accept != nil {
 			p.accept(it)
+		}
+		return true
+	}
+	if cmd, _ := m.keys.Lookup(key); cmd == "copy" {
+		if it := p.list.Selected(); it != nil {
+			m.copyText(it.Label)
 		}
 		return true
 	}
@@ -308,7 +326,7 @@ func (m *Model) renderPicker(lines []string, top, height int) (int, int) {
 	}
 	sw := view.StringWidth(p.status) + 1
 	rows := []string{view.FitANSI(sb.String(), inner-sw, th.Panel) + th.PanelDim.SGR() + view.Fit(p.status+" ", sw) + view.Reset}
-	line, cx := p.input.Render(cw, th.Panel)
+	line, cx := p.input.Render(cw, th.Panel, th.Selection)
 	rows = append(rows, m.padded(line), th.Separator.SGR()+strings.Repeat("─", inner)+view.Reset)
 	var footer []string
 	if p.more > 0 {
@@ -357,7 +375,7 @@ func (m *Model) renderPrompt(lines []string, top, cursorY int) (int, int) {
 		in := p.input
 		in.Prompt = "› "
 		var line string
-		line, cx = in.Render(cw, th.Panel)
+		line, cx = in.Render(cw, th.Panel, th.Selection)
 		rows = append(rows, m.padded(line))
 		if p.info != nil {
 			rows = append(rows, text(th.PanelDim, p.info()))

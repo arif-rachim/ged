@@ -446,6 +446,20 @@ All of these were run by the integration tests in this environment.
   like the other own fixes, because neither tsgo nor basedpyright offers
   them.
 
+## Clipboard
+
+- Ctrl+V reads the desktop's clipboard with the system's programs (pbpaste,
+  wl-paste, xclip, xsel, PowerShell in WSL; the Windows API through
+  `atotto/clipboard`). OSC 52 alone is not enough: few terminals let a program
+  read the clipboard, and some do not let it write either. Copy does both.
+- Without such a program, and over SSH without a display, the terminal is
+  asked with OSC 52. A terminal that does not answer in 500 ms is not waited
+  for again; then ged's own last copy is pasted.
+- Reading is asynchronous. Keys and the mouse are held back until the paste
+  is in, so what is typed right after Ctrl+V lands after it.
+- In an input, copy and cut without a selection take the whole input. Find
+  and Find in files open with the last query selected, so a paste replaces it.
+
 ## Open questions
 
 - Piece table: not needed yet; a 10k-line file edits instantly with rune

@@ -4,8 +4,6 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/lang"
 	"github.com/arif-rachim/ged/internal/view"
@@ -463,30 +461,7 @@ func (m *Model) copySelection(cut bool) {
 			b.Checkpoint()
 		}
 	}
-	m.clipboard, m.blockClip = text, ""
-	m.cmd(tea.SetClipboard(text)) // OSC 52; ignored by terminals without it
-}
-
-func (m *Model) paste() {
-	if m.clipboard == "" {
-		return
-	}
-	d := m.doc()
-	b := d.Buf
-	if d.blockSel() == nil && m.clipboard != m.blockClip && strings.HasSuffix(m.clipboard, "\n") && !b.HasSelection() && strings.Count(m.clipboard, "\n") == 1 {
-		// Whole-line paste goes above the current line.
-		if m.readOnlyGuard(d) {
-			return
-		}
-		b.Checkpoint()
-		b.BeginGroup("")
-		l := b.Cursor.Line
-		b.Insert(buffer.Pos{Line: l}, m.clipboard)
-		b.SetCursor(buffer.Pos{Line: l + 1, Col: b.Cursor.Col}, false)
-		b.Checkpoint()
-		return
-	}
-	m.insertBlock(m.clipboard)
+	m.setClipboard(text, false)
 }
 
 // ---- movement -------------------------------------------------------------------

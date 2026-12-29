@@ -31,6 +31,7 @@ func (m *Model) openLiveSearch() {
 	p := &picker{title: "Find in " + m.searchScope()}
 	p.input.Prompt = "› "
 	p.input.Set(ps.query)
+	p.input.SelectAll() // typing or pasting replaces it
 	p.footer = func() string { return m.projectInfo() + "  Alt+Enter=list all" }
 	p.query = func(q string, _ int) {
 		ps.query = q

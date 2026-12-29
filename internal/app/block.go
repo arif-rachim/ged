@@ -3,8 +3,6 @@ package app
 import (
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/arif-rachim/ged/internal/buffer"
 	"github.com/arif-rachim/ged/internal/view"
 )
@@ -163,8 +161,7 @@ func (m *Model) blockCopy(d *Document, cut bool) bool {
 		return false
 	}
 	text := d.blockText(s)
-	m.clipboard, m.blockClip = text, text
-	m.cmd(tea.SetClipboard(text))
+	m.setClipboard(text, true)
 	if cut {
 		m.blockReplace(d, s, "")
 	}

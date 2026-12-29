@@ -33,6 +33,9 @@ type Options struct {
 	Files  []OpenRequest
 	// NoServices disables file watching, LSP and indexing (tests).
 	NoServices bool
+	// Clipboard is the desktop's; nil keeps copies inside ged (and the
+	// terminal's clipboard).
+	Clipboard Clipboard
 	// Now overrides the clock (tests).
 	Now func() time.Time
 }
@@ -67,6 +70,9 @@ type Model struct {
 	clipboard string
 	// blockClip is the clipboard text when it was copied as a block.
 	blockClip string
+	// ownClip is the text last copied in ged.
+	ownClip string
+	clip    clipState
 
 	prompt *prompt
 	picker *picker
@@ -141,6 +147,7 @@ func New(opts Options) *Model {
 		now:      opts.Now,
 		services: !opts.NoServices,
 		send:     func(tea.Msg) {},
+		clip:     clipState{sys: opts.Clipboard},
 	}
 	themeErr := ""
 	if th, ok := view.Themes[cfg.Theme]; ok {
@@ -260,14 +267,16 @@ func (m *Model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.kittyKnown = true
 			m.kittyHint()
 		}
-	case tea.KeyPressMsg:
-		m.handleKey(msg)
+	case tea.KeyPressMsg, tea.MouseMsg, tea.PasteMsg:
+		m.input(msg)
 	case tea.KeyReleaseMsg:
 		// Only presses matter.
-	case tea.MouseMsg:
-		m.handleMouse(msg)
-	case tea.PasteMsg:
-		m.handlePaste(msg.Content)
+	case clipReadMsg:
+		m.onClipRead(msg)
+	case clipTimeoutMsg:
+		m.onClipTimeout(msg)
+	case tea.ClipboardMsg:
+		m.onTerminalClipboard(msg.Content)
 	case tea.FocusMsg:
 		m.onFocus()
 	case tea.BlurMsg:
@@ -388,28 +397,6 @@ func isModifierOnly(r rune) bool {
 		return true
 	}
 	return false
-}
-
-func (m *Model) handlePaste(s string) {
-	m.closeMenu()
-	m.closeCompletion()
-	// Most terminals send a carriage return for every line break.
-	s = strings.ReplaceAll(strings.ReplaceAll(s, "\r\n", "\n"), "\r", "\n")
-	if m.picker != nil || m.prompt != nil { // one line only
-		s = strings.ReplaceAll(strings.Trim(s, "\n"), "\n", " ")
-	}
-	switch {
-	case m.picker != nil:
-		m.picker.input.Insert(s)
-		m.picker.query(m.picker.input.String(), m.picker.tab)
-	case m.prompt != nil && !m.prompt.noInput:
-		m.prompt.input.Insert(s)
-		if m.prompt.onChange != nil {
-			m.prompt.onChange(m.prompt.input.String())
-		}
-	default:
-		m.insertBlock(s)
-	}
 }
 
 // runCommand executes a named command and reports errors in the status bar.
