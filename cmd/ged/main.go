@@ -12,6 +12,7 @@ import (
 
 	"github.com/arif-rachim/ged/internal/app"
 	"github.com/arif-rachim/ged/internal/bundle"
+	"github.com/arif-rachim/ged/internal/clip"
 	"github.com/arif-rachim/ged/internal/config"
 )
 
@@ -69,7 +70,7 @@ func main() {
 	for _, a := range args {
 		files = append(files, parseFileArg(a))
 	}
-	w := app.NewWindow(app.Options{Root: *root, Config: cfg, Files: files})
+	w := app.NewWindow(app.Options{Root: *root, Config: cfg, Files: files, Clipboard: clip.System{}})
 	if cfgErr != nil {
 		w.Model().ReportError("config: " + cfgErr.Error())
 	}

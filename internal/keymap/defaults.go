@@ -27,6 +27,10 @@ var DefaultBindings = [][2]string{
 	{"ctrl+c", "copy"},
 	{"ctrl+x", "cut"},
 	{"ctrl+v", "paste"},
+	// Where the terminal passes these on instead of using them itself.
+	{"ctrl+shift+c", "copy"}, {"ctrl+insert", "copy"}, {"super+c", "copy"},
+	{"shift+delete", "cut"}, {"super+x", "cut"},
+	{"ctrl+shift+v", "paste"}, {"shift+insert", "paste"}, {"super+v", "paste"},
 	{"ctrl+a", "select-all"},
 	{"ctrl+d", "duplicate-line"},
 	{"alt+shift+up", "move-lines-up"},

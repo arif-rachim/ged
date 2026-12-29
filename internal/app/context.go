@@ -93,7 +93,7 @@ func (m *Model) editorContext(mo tea.Mouse, row int) {
 		}
 		edit = append(edit, m.cmdItem("copy", "Copy line"))
 	}
-	if m.clipboard != "" && !d.ReadOnly {
+	if (m.clipboard != "" || m.clip.sys != nil) && !d.ReadOnly {
 		edit = append(edit, m.cmdItem("paste", "Paste"))
 	}
 	edit = append(edit, m.cmdItem("select-all", ""))
@@ -288,8 +288,7 @@ func (m *Model) folderSearchItems(dir string) []menuItem {
 }
 
 func (m *Model) copyText(s string) {
-	m.clipboard = s
-	m.cmd(tea.SetClipboard(s))
+	m.setClipboard(s, false)
 	m.setStatus("Copied " + s)
 }
 

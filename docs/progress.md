@@ -347,3 +347,15 @@ other files, `tsc --lsp` of TypeScript 7 as a server command.
   passes with tsgo hidden (fallback server), and `internal/app` tests pass.
   linux/amd64 full binary: 175 MB.
 
+## Copy and paste with other programs
+
+- Ctrl+V only knew what was copied inside ged, and in a prompt it pasted into
+  the file behind it; pickers ignored it. Now copy, cut, paste and select all
+  work with the desktop's clipboard in the editor, prompts and pickers;
+  Ctrl+C also copies the chosen row of a results panel and the path of the
+  chosen file in the tree.
+- `internal/clip` reaches the clipboard, `internal/app/clipboard.go` decides
+  where a paste goes.
+- A terminal's own paste goes to every cursor, and no longer into the file
+  while a question is open.
+- Not tried on real macOS, Windows or WSL: only built or unit tested for them.

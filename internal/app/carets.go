@@ -4,8 +4,6 @@ import (
 	"sort"
 	"strings"
 
-	tea "charm.land/bubbletea/v2"
-
 	"github.com/arif-rachim/ged/internal/buffer"
 )
 
@@ -131,19 +129,7 @@ func (m *Model) runAtCarets(cmd, text string) bool {
 	case cmd == "copy" || cmd == "cut":
 		m.copyCarets(cmd == "cut")
 	case cmd == "paste":
-		if m.readOnlyGuard(d) || m.clipboard == "" {
-			return true
-		}
-		// As many lines as carets: one each, in order.
-		lines := strings.Split(strings.TrimSuffix(m.clipboard, "\n"), "\n")
-		rank := caretOrder(append([]caret{d.mainCaret()}, cs...))
-		d.atCarets("", func(i int) {
-			if len(lines) == len(cs)+1 {
-				m.insertBlock(lines[rank[i]])
-			} else {
-				m.insertBlock(m.clipboard)
-			}
-		})
+		m.paste()
 	case cmd == "escape":
 		d.caretState.others = nil
 		m.setStatus("")
@@ -184,8 +170,7 @@ func (m *Model) copyCarets(cut bool) {
 		}
 	}
 	text := strings.Join(parts, "\n")
-	m.clipboard, m.blockClip = text, ""
-	m.cmd(tea.SetClipboard(text))
+	m.setClipboard(text, false)
 	if cut && !m.readOnlyGuard(d) {
 		d.atCarets("", func(int) {
 			if d.Buf.HasSelection() {

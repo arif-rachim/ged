@@ -199,6 +199,7 @@ ged offers to install a missing server when you open a file that needs it, and *
 
 - **Menus:** click a title in the menu bar to open its menu; each entry shows its shortcut. Right click opens a menu for what is under the mouse (text, a tab, a file or folder in the project tree, or a search result) and only lists what works there.
 - **Selecting:** click places the cursor, drag selects, double click selects a word and triple click a line (keep dragging to extend by words or lines). `Shift+click` extends the selection. A click on the line numbers selects lines.
+- **Copy and paste everywhere:** `Ctrl+C`, `Ctrl+X` and `Ctrl+V` use the clipboard of your desktop, in the editor and in every search bar and prompt (`Shift+arrows` and `Ctrl+A` select there). On Linux this needs `wl-clipboard`, `xclip` or `xsel`. Without one, and over SSH, ged asks the terminal; if the terminal does not answer, paste with its own key (`Ctrl+Shift+V`, `Shift+Insert` or `Cmd+V`).
 - **Rectangular selection:** `Ctrl+drag` (or `Alt+drag`) selects a rectangle; typing, delete, copy, cut and paste then work on all its lines at once.
 - **Navigation:** `Ctrl+click` goes to the definition. The wheel scrolls without moving the cursor (`Shift+wheel` scrolls sideways).
 - **Tabs:** click to switch, middle-click to close.

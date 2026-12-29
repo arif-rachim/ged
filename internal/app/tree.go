@@ -272,6 +272,10 @@ func (m *Model) treeKey(msg tea.KeyPressMsg) bool {
 		m.openAt(path, 0, 0, true)
 		return true
 	}
+	if c, _ := m.keys.Lookup(key); c == "copy" && row != nil {
+		m.copyText(relPath(m.root, row.path))
+		return true
+	}
 	// Global shortcuts (save, quit, search...) still work.
 	if c, ok := m.keys.Lookup(key); ok && k.Mod&(tea.ModCtrl|tea.ModAlt|tea.ModSuper) != 0 {
 		m.runCommand(c)
